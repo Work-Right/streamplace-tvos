@@ -1,9 +1,11 @@
 import Foundation
 
 /// A minimal actor reference as returned inside Streamplace views.
-public struct ProfileRef: Codable, Hashable, Sendable {
+public struct ProfileRef: Codable, Hashable, Sendable, Identifiable {
     public let did: String
     public let handle: String
+
+    public var id: String { did }
 
     public init(did: String, handle: String) {
         self.did = did

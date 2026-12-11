@@ -1,0 +1,104 @@
+name: Streamplace
+options:
+  bundleIdPrefix: place.stream.workright
+  deploymentTarget:
+    tvOS: "18.0"
+    iOS: "18.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+
+packages:
+  StreamplaceKit:
+    path: Packages/StreamplaceKit
+
+targets:
+  StreamplaceTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Apps/TV
+      - path: Apps/Shared
+    dependencies:
+      - package: StreamplaceKit
+    info:
+      path: Apps/TV/Info.plist
+      properties:
+        CFBundleDisplayName: Streamplace
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        NSLocalNetworkUsageDescription: Streamplace lets your iPhone or iPad pair with this Apple TV for second-screen chat.
+        NSBonjourServices:
+          - _spcompanion._tcp
+        UIBackgroundModes:
+          - audio
+        SPDefaultNodeURL: $(SP_DEFAULT_NODE_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: place.stream.workright.tv
+            CFBundleURLSchemes: [streamplace-tv]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: place.stream.workright.tv
+        TARGETED_DEVICE_FAMILY: "3"
+        SP_DEFAULT_NODE_URL: https://stream.place
+
+  StreamplaceCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/Companion
+      - path: Apps/Shared
+    dependencies:
+      - package: StreamplaceKit
+    info:
+      path: Apps/Companion/Info.plist
+      properties:
+        CFBundleDisplayName: Streamplace Remote
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: Streamplace Remote finds your Apple TV on the local network so you can chat while you watch.
+        NSBonjourServices:
+          - _spcompanion._tcp
+        SPDefaultNodeURL: $(SP_DEFAULT_NODE_URL)
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: place.stream.workright.companion
+            CFBundleURLSchemes: [place.stream.workright.companion]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: place.stream.workright.companion
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SP_DEFAULT_NODE_URL: https://stream.place
+
+schemes:
+  StreamplaceTV:
+    build:
+      targets:
+        StreamplaceTV: all
+    run:
+      config: Debug
+  StreamplaceCompanion:
+    build:
+      targets:
+        StreamplaceCompanion: all
+    run:
+      config: Debug

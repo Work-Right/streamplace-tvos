@@ -21,6 +21,7 @@ public final class ChatRoom {
     public let api: StreamplaceAPI
     private let session: URLSession
     private var runTask: Task<Void, Never>?
+    private var socket: URLSessionWebSocketTask?
 
     public init(streamer: String, api: StreamplaceAPI, session: URLSession = .shared) {
         self.streamer = streamer
@@ -35,11 +36,14 @@ public final class ChatRoom {
         connection = .connecting
         let url = api.websocketURL(streamer: streamer)
         let session = self.session
+        // Runs on the main actor; `receive()` suspends, so the UI isn't blocked.
         runTask = Task { [weak self] in
             var attempt = 0
             while !Task.isCancelled {
+                guard self != nil else { return } // room was released
                 let task = session.webSocketTask(with: url)
                 task.maximumMessageSize = 4 << 20
+                self?.socket = task
                 task.resume()
                 var receivedAny = false
                 do {
@@ -54,11 +58,11 @@ public final class ChatRoom {
                         if !receivedAny {
                             receivedAny = true
                             attempt = 0
-                            await self?.setConnection(.live)
+                            self?.setConnection(.live)
                         }
                         // Skip frames we can't parse rather than dropping the link.
                         if let event = try? ChatEvent.decode(data) {
-                            await self?.apply(event)
+                            self?.apply(event)
                         }
                     }
                 } catch {
@@ -66,7 +70,7 @@ public final class ChatRoom {
                 }
                 if Task.isCancelled { break }
                 attempt += 1
-                await self?.setConnection(.reconnecting(attempt: attempt))
+                self?.setConnection(.reconnecting(attempt: attempt))
                 // 1s, 2s, 4s … capped at 30s, with jitter.
                 let base = min(30.0, pow(2.0, Double(min(attempt - 1, 5))))
                 try? await Task.sleep(for: .seconds(base * Double.random(in: 0.8...1.2)))
@@ -77,6 +81,9 @@ public final class ChatRoom {
     public func stop() {
         runTask?.cancel()
         runTask = nil
+        // Cancelling the socket ends any pending receive() immediately.
+        socket?.cancel(with: .normalClosure, reason: nil)
+        socket = nil
         connection = .stopped
     }
 
