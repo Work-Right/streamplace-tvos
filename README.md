@@ -29,7 +29,7 @@ your atproto account, and works as a remote.
 | `project.yml` | xcodegen spec. The `.xcodeproj` is generated and not committed. |
 | `infra/` | Local Streamplace node in Docker, RTMP test-stream pusher, and self-hosted macOS CI runners. |
 | `scripts/` | `sim.sh` (build and run in simulators or on devices), `make-icons.py` (icon assets), `install-hooks.sh`. |
-| `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, local node workflows, and TestFlight/App Store deployment. |
+| `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, and local node workflows. |
 | `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
 | `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS. |
 
@@ -38,7 +38,7 @@ your atproto account, and works as a remote.
 Xcode (tvOS/iOS 18+ deployment, Swift 6; CI uses Xcode 27.2 / 26.6), [xcodegen](https://github.com/yonaskolb/XcodeGen),
 and Docker for the local node. `rsvg-convert` only to regenerate icons.
 
-See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for complete setup, development, signing, and TestFlight/App Store release instructions.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for complete setup, development, signing, and device instructions.
 
 ## Run it
 
@@ -78,10 +78,6 @@ it in the developer account (`-allowProvisioningDeviceRegistration`; this
 uses one of the account's yearly device slots). Choose devices with `TV_DEVICE` /
 `PHONE_DEVICE`. Both apps ask for local-network permission the first time
 they pair.
-
-### Deploying (TestFlight / App Store)
-
-There is no automated release upload workflow yet; archive and upload `StreamplaceTV` and `StreamplaceCompanion` via Xcode (**Product → Archive**) or `xcodebuild archive` / `-exportArchive`. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#8-deploying-releases-testflight--app-store) for the pre-release checklist, version bumping, entitlements, and CLI steps.
 
 ## Test
 

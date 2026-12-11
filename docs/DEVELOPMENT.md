@@ -1,6 +1,6 @@
 # Build, Development, and Deployment Guide
 
-This guide covers setting up a local development environment, building and running the tvOS and iOS/iPadOS apps in simulators and on physical Apple hardware, running a local Streamplace node, and archiving/deploying releases to TestFlight and the App Store.
+This guide covers setting up a local development environment, building and running the tvOS and iOS/iPadOS apps in simulators and on physical Apple hardware, and running a local Streamplace node.
 
 For upstreaming considerations and Streamplace Apple-account setup notes, see [UPSTREAMING.md](UPSTREAMING.md).
 
@@ -72,7 +72,7 @@ Run the hook installer once from the primary checkout (linked worktrees inherit 
 
 ### 3.2 Configure signing (`Config/Local.xcconfig`)
 
-Simulator builds and `swift test` do **not** require an Apple Developer account. For real-hardware builds or TestFlight/App Store archives, copy the example config:
+Simulator builds and `swift test` do **not** require an Apple Developer account. For real-hardware builds, copy the example config:
 
 ```sh
 cp Config/Local.xcconfig.example Config/Local.xcconfig
@@ -312,109 +312,7 @@ infra/push-stream.sh path/to/video.mp4  # loops a local video file (re-encoded t
 
 ---
 
-## 8. Deploying Releases (TestFlight & App Store)
-
-> [!IMPORTANT]
-> There is currently no automated release/TestFlight upload workflow in `.github/workflows/`. Releases are archived and uploaded via Xcode or `xcodebuild` + App Store Connect.
-
-### 8.1 One-time Apple Developer & App Store Connect setup
-
-1. **Bundle IDs & App Records**:
-   - Choose `SP_BUNDLE_PREFIX` (`place.stream` for official Streamplace releases, or your team's domain prefix in `Config/Local.xcconfig`).
-   - Ensure App IDs `<SP_BUNDLE_PREFIX>.tv` (tvOS) and `<SP_BUNDLE_PREFIX>.companion` (iOS) exist in the Apple Developer portal and matching app records exist in App Store Connect.
-2. **tvOS User-Assigned Device Name entitlement**:
-   - Request `com.apple.developer.device-information.user-assigned-device-name` for `<SP_BUNDLE_PREFIX>.tv` from Apple, enable **User Assigned Device Name** under Additional Capabilities on the App ID, and add it to the TV target's `.entitlements` (see [UPSTREAMING.md](UPSTREAMING.md) for the suggested justification).
-3. **OAuth callback scheme check**:
-   - Production nodes (`https://stream.place`) currently return via `https://<node>/api/app-return` → `tv.aquareum:`, which `StreamplaceCompanion` intercepts via `ASWebAuthenticationSession`. Self-hosted nodes configured with `--app-bundle-id <SP_BUNDLE_PREFIX>.companion` return directly to the companion's bundle-ID URL scheme. Confirm whether `OAuthClient.nodeCallbackScheme` needs adjustment if shipping against a custom production node.
-
-### 8.2 Pre-release checklist
-
-1. Confirm `SP_DEFAULT_NODE_URL` in `project.yml` is `https://stream.place` (or the intended production node).
-2. Bump the marketing version and build number before archiving:
-   - Update `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`.
-   - Also update `CFBundleShortVersionString` and `CFBundleVersion` in `Apps/TV/Info.plist` and `Apps/Companion/Info.plist` (currently those plists store literal version/build values rather than `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`).
-3. Regenerate the project and run the test suite:
-   ```sh
-   xcodegen generate
-   cd Packages/StreamplaceKit && swift test
-   ```
-4. Verify `Config/Local.xcconfig` has the release `DEVELOPMENT_TEAM` (and `SP_BUNDLE_PREFIX` if overriding `place.stream`).
-
-### 8.3 Option A: Archive & upload in Xcode (recommended)
-
-1. Open `Streamplace.xcodeproj`.
-2. **tvOS (`StreamplaceTV`)**:
-   - Select scheme **StreamplaceTV** and destination **Any tvOS Device (arm64)**.
-   - Run **Product → Archive**.
-   - In the Organizer window, click **Distribute App → App Store Connect → Upload**.
-3. **iOS / iPadOS (`StreamplaceCompanion`)**:
-   - Select scheme **StreamplaceCompanion** and destination **Any iOS Device (arm64)**.
-   - Run **Product → Archive**.
-   - In the Organizer window, click **Distribute App → App Store Connect → Upload**.
-4. In App Store Connect, wait for processing, answer export compliance questions if prompted (standard HTTPS, `ASWebAuthenticationSession`, and HMAC-SHA256), and assign builds to internal/external TestFlight groups or App Store review.
-
-### 8.4 Option B: Archive & upload from the CLI
-
-1. Generate the Xcode project:
-   ```sh
-   xcodegen generate
-   ```
-2. Archive both targets in `Release` configuration:
-   ```sh
-   xcodebuild archive \
-     -project Streamplace.xcodeproj \
-     -scheme StreamplaceTV \
-     -configuration Release \
-     -destination 'generic/platform=tvOS' \
-     -archivePath build/StreamplaceTV.xcarchive \
-     -allowProvisioningUpdates
-
-   xcodebuild archive \
-     -project Streamplace.xcodeproj \
-     -scheme StreamplaceCompanion \
-     -configuration Release \
-     -destination 'generic/platform=iOS' \
-     -archivePath build/StreamplaceCompanion.xcarchive \
-     -allowProvisioningUpdates
-   ```
-   *(If running headless with an App Store Connect API key, also pass `-authenticationKeyPath <path/to/AuthKey.p8> -authenticationKeyID <key-id> -authenticationKeyIssuerID <issuer-id>`.)*
-
-3. Create an untracked `ExportOptions.plist` (for App Store Connect upload):
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-   <plist version="1.0">
-   <dict>
-       <key>method</key>
-       <string>app-store-connect</string>
-       <key>destination</key>
-       <string>upload</string>
-       <key>signingStyle</key>
-       <string>automatic</string>
-       <key>teamID</key>
-       <string>YOUR_TEAM_ID</string>
-   </dict>
-   </plist>
-   ```
-4. Export and upload both archives:
-   ```sh
-   xcodebuild -exportArchive \
-     -archivePath build/StreamplaceTV.xcarchive \
-     -exportPath build/export/tv \
-     -exportOptionsPlist ExportOptions.plist \
-     -allowProvisioningUpdates
-
-   xcodebuild -exportArchive \
-     -archivePath build/StreamplaceCompanion.xcarchive \
-     -exportPath build/export/companion \
-     -exportOptionsPlist ExportOptions.plist \
-     -allowProvisioningUpdates
-   ```
-   *(Alternatively, set `destination` to `export` and upload the generated `.ipa` files using Apple's **Transporter** app or `xcrun altool`.)*
-
----
-
-## 9. CI & Automation
+## 8. CI & Automation
 
 | Workflow | Trigger | What it does |
 |---|---|---|
