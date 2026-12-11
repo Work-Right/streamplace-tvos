@@ -76,6 +76,17 @@
       "created_at": "2026-12-10T17:18:38.142838-08:00",
       "updated_at": "2026-12-10T17:18:38.142838-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"efa7110\",\"confidence\":90}"
+    },
+    {
+      "id": 8,
+      "change_id": "bb722f99-03df-4292-bae0-17400ac9713d",
+      "node_type": "decision",
+      "title": "Pairing abuse policy: per-host 5-miss lockout + rotate code every 5 misses + close window after 20 total misses (6-digit code). Accept LAN nuisance-DoS (user reopens pairing) over unbounded guessing.",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:23:14.210861-08:00",
+      "updated_at": "2026-12-10T17:23:14.210861-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -155,6 +166,17 @@
       "weight": 1.0,
       "rationale": "security hardening",
       "created_at": "2026-12-10T17:20:50.666415-08:00"
+    },
+    {
+      "id": 8,
+      "from_node_id": 7,
+      "to_node_id": 8,
+      "from_change_id": "8afaa022-b4c8-40ec-aa0d-3487203d040e",
+      "to_change_id": "bb722f99-03df-4292-bae0-17400ac9713d",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "security review outcome",
+      "created_at": "2026-12-10T17:23:18.025786-08:00"
     }
   ]
 }

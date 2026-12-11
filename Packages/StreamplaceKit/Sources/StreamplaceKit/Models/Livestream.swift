@@ -27,17 +27,33 @@ public struct BlobRef: Codable, Hashable, Sendable {
 
 /// `place.stream.livestream` record.
 public struct LivestreamRecord: Codable, Hashable, Sendable {
+    /// `place.stream.defs#activityLabel` (`label`) or `#activityGame` (`name`).
     public struct Activity: Codable, Hashable, Sendable {
         public let label: String?
+        public let name: String?
     }
 
     public let title: String?
     public let createdAt: String?
     public let lastSeenAt: String?
+    public let endedAt: String?
     public let url: String?
     public let thumb: BlobRef?
     public let tags: [String]?
     public let activity: Activity?
+}
+
+extension LivestreamRecord {
+    /// A short human label for what the stream is doing ("Just Chatting", a game name).
+    public var activityText: String? {
+        if let name = activity?.name?.nilIfEmpty { return name }
+        return activity?.label.map { $0.replacingOccurrences(of: "_", with: " ").capitalized }
+    }
+
+    /// Tags without the `lang:` metadata entries.
+    public var displayTags: [String] {
+        (tags ?? []).filter { !$0.hasPrefix("lang:") }
+    }
 }
 
 /// `place.stream.livestream#livestreamView`.
@@ -56,9 +72,7 @@ public struct LivestreamView: Codable, Hashable, Sendable, Identifiable {
     public var id: String { uri }
     public var title: String { record.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? "@\(author.handle)" }
     public var viewers: Int { viewerCount?.count ?? 0 }
-    public var activityLabel: String? {
-        record.activity?.label.map { $0.replacingOccurrences(of: "_", with: " ").capitalized }
-    }
+    public var activityLabel: String? { record.activityText }
 }
 
 public struct LiveUsersResponse: Codable, Sendable {
