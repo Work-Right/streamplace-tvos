@@ -67,6 +67,11 @@ final class WebRTCPlayback {
         isPlaying = false
     }
 
+    /// Lets WebRTC be tried again after `gaveUp` sent the screen to HLS.
+    func resetGiveUp() {
+        gaveUp = false
+    }
+
     func markEnded() {
         stop()
         problem = .ended

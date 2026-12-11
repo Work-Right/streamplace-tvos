@@ -26,7 +26,9 @@ public struct ModerationPermission: Codable, Hashable, Sendable {
 
     /// Whether the grant has passed its expiry (grants without one never expire).
     public func isExpired(now: Date = Date()) -> Bool {
-        guard let expirationTime, let date = ISO8601.parse(expirationTime) else { return false }
+        guard let expirationTime else { return false }
+        // Fail closed: an expiry we can't read doesn't grant anything.
+        guard let date = ISO8601.parse(expirationTime) else { return true }
         return date <= now
     }
 }
@@ -147,7 +149,8 @@ extension StreamplaceAPI {
         guard let doc = try? JSONDecoder().decode(Doc.self, from: data),
               let service = doc.service?.first(where: { $0.id == "#atproto_pds" || $0.id.hasSuffix("#atproto_pds") }),
               let url = URL(string: service.serviceEndpoint),
-              url.scheme == "https" || url.scheme == "http", url.host != nil else {
+              // TLS only: a spoofed "RecordNotFound" would make the app write a fresh chat profile over the real one.
+              url.scheme == "https", url.host != nil else {
             throw StreamplaceError.invalidResponse
         }
         return url

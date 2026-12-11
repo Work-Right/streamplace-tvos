@@ -300,7 +300,8 @@ struct ModerationTests {
               {"uri":"at://s/p/1","cid":"c","value":{"moderator":"did:plc:me","permissions":["hide"],"createdAt":"2026-01-01T00:00:00Z"}},
               {"uri":"at://s/p/2","cid":"c","value":{"moderator":"did:plc:me","permissions":["ban"],"expirationTime":"2020-01-01T00:00:00Z"}},
               {"uri":"at://s/p/3","cid":"c","value":{"moderator":"did:plc:other","permissions":["message.pin"]}},
-              {"uri":"at://s/p/4","cid":"c","value":{"garbage":true}}
+              {"uri":"at://s/p/4","cid":"c","value":{"garbage":true}},
+              {"uri":"at://s/p/5","cid":"c","value":{"moderator":"did:plc:me","permissions":["message.pin"],"expirationTime":"next tuesday"}}
             ]}
             """#.utf8))
         }
@@ -345,6 +346,13 @@ struct ModerationTests {
         pds(400, #"{"error":"RecordNotFound"}"#)
         let missing = try await api.chatProfileRecord(did: "did:plc:me")
         #expect(missing == nil)
+
+        // A cleartext PDS is refused rather than trusted to say "no record".
+        _ = SocialMockURLProtocol.install(host: "plc-http.test") { _ in
+            (200, Data(##"{"service":[{"id":"#atproto_pds","serviceEndpoint":"http://pds.test"}]}"##.utf8))
+        }
+        let cleartext = StreamplaceAPI(nodeURL: Self.node, session: plc, plcDirectory: URL(string: "https://plc-http.test")!)
+        await #expect(throws: StreamplaceError.self) { _ = try await cleartext.chatProfileRecord(did: "did:plc:me") }
 
         // Anything other than an explicit RecordNotFound must not read as "no record".
         pds(500, #"{"message":"upstream failed"}"#)

@@ -68,6 +68,10 @@ struct StreamScreen: View {
         .onChange(of: showsLocalVideo) { _, show in
             if show { startPlayback() } else { stopPlayback() }
         }
+        // Turning Low Latency (back) on gives WebRTC a fresh try after it gave up.
+        .onChange(of: lowLatency) { _, on in
+            if on { webrtc.resetGiveUp() }
+        }
         .onChange(of: usesWebRTC) { _, _ in
             if showsLocalVideo, problem != .ended { startPlayback() }
         }
