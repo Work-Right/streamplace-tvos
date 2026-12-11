@@ -109,6 +109,17 @@
       "created_at": "2026-12-10T17:39:27.532276-08:00",
       "updated_at": "2026-12-10T17:39:27.532276-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"42df60f\",\"confidence\":90}"
+    },
+    {
+      "id": 11,
+      "change_id": "bbb67009-dad2-44fd-bf5c-f577ad018433",
+      "node_type": "action",
+      "title": "Local node infra: Docker node w/ test stream, RTMP push, sim runner",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:43:54.119531-08:00",
+      "updated_at": "2026-12-10T17:43:54.119531-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"3aaabd1\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -221,6 +232,17 @@
       "weight": 1.0,
       "rationale": "Security follow-up",
       "created_at": "2026-12-10T17:39:31.415077-08:00"
+    },
+    {
+      "id": 11,
+      "from_node_id": 1,
+      "to_node_id": 11,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "bbb67009-dad2-44fd-bf5c-f577ad018433",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Test infra",
+      "created_at": "2026-12-10T17:43:56.912877-08:00"
     }
   ]
 }

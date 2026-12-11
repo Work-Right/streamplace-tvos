@@ -1,5 +1,13 @@
 [
   {
+    "hash": "3aaabd17e67dc260c02942a23bbb49528291d197",
+    "short_hash": "3aaabd1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:43:44-08:00",
+    "message": "feat(infra): local Streamplace node, RTMP test-stream push, simulator runner\n\n- infra/node.sh: ghcr.io/streamplace/streamplace in Docker on 127.0.0.1:38080\n  (+RTMP 1935) with the built-in test stream, wide-open ingest, no firehose,\n  loopback OAuth for the companion's bundle id; optional SP_SYNDICATE\n- infra/push-stream.sh: ffmpeg test pattern or looped file over RTMP with a\n  persisted secp256k1 stream key; falls back to ffmpeg in Docker\n- scripts/sim.sh: build/install/launch TV and companion in simulators with\n  --local / --play-test / --pair / --show-pairing\n\nVerified: TV sim plays the local node's test stream with live chat socket.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
     "hash": "42df60f2607eb88ef764d94bcdbdc063e32b3394",
     "short_hash": "42df60f",
     "author": "Bryan Guffey",
