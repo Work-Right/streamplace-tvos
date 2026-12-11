@@ -82,8 +82,10 @@ public final class CompanionConnection: @unchecked Sendable {
     /// network (so a rejection reason actually reaches the peer).
     public func sendThenClose(_ message: CompanionMessage) {
         guard let frame = Self.frame(message) else { return cancel() }
-        connection.send(content: frame, isComplete: true, completion: .contentProcessed { [weak self] _ in
-            self?.close(nil)
+        // Strong capture: the caller usually drops its last reference right after
+        // rejecting, and the connection must still be cancelled once the frame is out.
+        connection.send(content: frame, isComplete: true, completion: .contentProcessed { _ in
+            self.close(nil)
         })
     }
 

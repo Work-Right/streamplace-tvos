@@ -97,7 +97,7 @@ public struct StreamplaceAPI: Sendable {
         return comps.url!
     }
 
-    /// A recent JPEG thumbnail of the stream. The `bucket` query parameter
+    /// A recent JPEG thumbnail of the stream. The `ts` query parameter
     /// changes every two minutes, so caches refresh without hammering the node.
     public func thumbnailURL(streamer: String, now: Date = Date()) -> URL {
         var comps = URLComponents(url: nodeURL.appending(path: "api/playback/\(streamer)/stream.jpg"), resolvingAgainstBaseURL: false)!

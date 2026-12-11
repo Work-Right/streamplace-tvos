@@ -187,7 +187,8 @@ public struct OAuthClient: Sendable {
             throw OAuthError.authorizationDenied(value("error_description") ?? (error == "access_denied" ? "Sign-in was cancelled." : error))
         }
         guard value("state") == pending.state else { throw OAuthError.stateMismatch }
-        if let iss = value("iss"), iss != pending.metadata.issuer { throw OAuthError.issuerMismatch }
+        // RFC 9207: atproto requires `iss` on the response; a missing one is a mix-up risk.
+        guard value("iss") == pending.metadata.issuer else { throw OAuthError.issuerMismatch }
         guard let code = value("code") else { throw OAuthError.missingCode }
 
         let (token, nonce): (TokenResponse, String?) = try await dpopPost(pending.metadata.token_endpoint, form: [

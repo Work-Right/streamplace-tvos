@@ -66,6 +66,12 @@ public final class CompanionClient {
     private var target: DiscoveredTV?
     private var heartbeat: Task<Void, Never>?
     private var connectTimeout: Task<Void, Never>?
+    /// Set when an established link drops (backgrounding, Wi-Fi blip, TV restart),
+    /// so the client keeps trying to get back to that TV until the user intervenes.
+    private var autoReconnect = false
+    private var reconnectAttempts = 0
+    private var reconnectTask: Task<Void, Never>?
+    static let maxReconnectAttempts = 8
     /// The handshake in progress on the current connection.
     private var handshake: (tvNonce: String, clientNonce: String, tvID: String, usedToken: String?)?
 
@@ -123,16 +129,39 @@ public final class CompanionClient {
 
     private func updateDiscovered(_ tvs: [DiscoveredTV]) {
         discovered = tvs
-        // Reconnect automatically to the last TV we were paired with.
-        if case .idle = state, let last = defaults.string(forKey: Self.lastTVKey),
-           let tv = tvs.first(where: { $0.tvID == last }), isPaired(tv) {
-            connect(to: tv)
+        reconnectToLastTV()
+    }
+
+    /// Reconnects to the last paired TV if it's visible and we're not busy with
+    /// something the user started.
+    private func reconnectToLastTV() {
+        switch state {
+        case .idle: break
+        case .failed where autoReconnect: break
+        default: return
+        }
+        guard let last = defaults.string(forKey: Self.lastTVKey),
+              let tv = discovered.first(where: { $0.tvID == last }), isPaired(tv) else { return }
+        connect(to: tv)
+    }
+
+    /// Retries a dropped link with exponential backoff (1 s … 30 s).
+    private func scheduleReconnect() {
+        guard autoReconnect, reconnectAttempts < Self.maxReconnectAttempts else { return }
+        let delay = min(30.0, Double(1 << reconnectAttempts))
+        reconnectAttempts += 1
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            self.reconnectToLastTV()
         }
     }
 
     // MARK: Connection
 
     public func connect(to tv: DiscoveredTV, code: String? = nil) {
+        reconnectTask?.cancel()
         tearDown()
         target = tv
         state = .connecting(tvName: tv.name)
@@ -144,6 +173,7 @@ public final class CompanionClient {
                   case .connecting = self.state else { return }
             self.tearDown()
             self.state = .failed("Couldn't reach \(tv.name). Make sure Streamplace is open on the TV and both devices are on the same network.")
+            self.scheduleReconnect()
         }
         conn.start { [weak self, weak conn] event in
             Task { @MainActor in
@@ -160,6 +190,8 @@ public final class CompanionClient {
 
     /// Disconnects. With `forget`, also stops reconnecting to this TV automatically.
     public func disconnect(forget: Bool = true) {
+        autoReconnect = false
+        reconnectTask?.cancel()
         tearDown()
         if forget { defaults.removeObject(forKey: Self.lastTVKey) }
         state = .idle
@@ -204,6 +236,8 @@ public final class CompanionClient {
             tearDown()
             if wasConnected || wasConnecting {
                 state = .failed(error.map { "Lost connection to \(tv.name): \($0.localizedDescription)" } ?? "\(tv.name) disconnected.")
+                if wasConnected { autoReconnect = true; reconnectAttempts = 0 }
+                scheduleReconnect()
             }
         }
     }
@@ -250,6 +284,7 @@ public final class CompanionClient {
             connectTimeout?.cancel()
             defaults.set(welcome.tvID, forKey: Self.lastTVKey)
             state = .connected(welcome)
+            reconnectAttempts = 0
             startHeartbeat()
 
         case .rejected(let reason):
@@ -257,6 +292,7 @@ public final class CompanionClient {
             // on the network can send one. A successful code pairing replaces
             // the token; only `unpair()` deletes it.
             tearDown()
+            autoReconnect = false // needs the user now
             switch reason {
             case .pairingRequired, .notPaired:
                 state = .needsCode(tvName: tv.name, message: nil)

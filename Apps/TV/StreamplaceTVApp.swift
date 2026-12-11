@@ -38,8 +38,10 @@ struct RootView: View {
             BrowseView()
         }
         .fullScreenCover(item: $model.playing, onDismiss: {
-            // Dismissed with the Menu/Back button rather than a remote command.
-            if model.chatRoom != nil { model.stopPlayback() }
+            // Dismissed with the Menu/Back button (the binding is now nil), rather than
+            // a remote stop (already cleaned up) or a channel switch (`playing` is the
+            // new streamer, so the cover dismisses and re-presents; keep playing).
+            if model.playing == nil, model.chatRoom != nil { model.stopPlayback() }
         }) { streamer in
             PlayerScreen(streamer: streamer)
                 .environment(model)

@@ -65,7 +65,11 @@ public struct ChatComposer: Sendable {
         for m in link.matches(in: text, range: full) {
             var r = m.range
             var s = ns.substring(with: r)
+            let pairs: [Character: Character] = [")": "(", "]": "[", "}": "{"]
             while let last = s.last, ".,;:!?)]}".contains(last) {
+                // Keep a closing bracket that balances one inside the URL,
+                // e.g. https://en.wikipedia.org/wiki/Swift_(programming_language)
+                if let open = pairs[last], s.filter({ $0 == last }).count <= s.filter({ $0 == open }).count { break }
                 s.removeLast()
                 r.length -= 1
             }

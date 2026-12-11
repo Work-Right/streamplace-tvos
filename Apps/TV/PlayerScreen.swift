@@ -43,8 +43,13 @@ struct PlayerScreen: View {
             playback.updateMetadata(title: model.title(for: streamer), subtitle: displayName)
             model.publishNowPlaying()
         }
-        .onChange(of: model.chatRoom?.state.isEnded) { _, ended in
-            if ended == true { playback.markEnded() }
+        .onChange(of: model.chatRoom?.state.isEnded, initial: true) { old, ended in
+            if ended == true {
+                playback.markEnded()
+            } else if old == true, playback.problem == .ended {
+                // The streamer went live again (new livestream record without endedAt).
+                playback.retry()
+            }
         }
         .onDisappear { playback.stop() }
     }

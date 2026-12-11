@@ -72,19 +72,19 @@ if [[ $which != phone ]]; then
   tv=$(udid_for "$TV_SIM")
   (( build )) && build_app StreamplaceTV "$tv"
   xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
-  args=("${node_args[@]}")
+  args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
   (( show_pairing )) && args+=(-SPShowPairing YES)
   xcrun simctl terminate "$tv" place.stream.workright.tv 2>/dev/null || true
-  xcrun simctl launch "$tv" place.stream.workright.tv "${args[@]}"
+  xcrun simctl launch "$tv" place.stream.workright.tv ${args[@]+"${args[@]}"}
 fi
 
 if [[ $which != tv ]]; then
   phone=$(udid_for "$PHONE_SIM")
   (( build )) && build_app StreamplaceCompanion "$phone"
   xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
-  args=("${node_args[@]}")
+  args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
   xcrun simctl terminate "$phone" place.stream.workright.companion 2>/dev/null || true
-  xcrun simctl launch "$phone" place.stream.workright.companion "${args[@]}"
+  xcrun simctl launch "$phone" place.stream.workright.companion ${args[@]+"${args[@]}"}
 fi

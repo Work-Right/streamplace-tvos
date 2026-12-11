@@ -153,6 +153,16 @@ struct ComposerTests {
         #expect(slice(c[2]) == "@bob.test")
     }
 
+    @Test func linksKeepBalancedBrackets() {
+        let wiki = "see https://en.wikipedia.org/wiki/Swift_(programming_language)."
+        let a = ChatComposer.detect(in: wiki)
+        #expect(a.count == 1)
+        if case .link(let url) = a.first?.kind { #expect(url == "https://en.wikipedia.org/wiki/Swift_(programming_language)") }
+        let wrapped = ChatComposer.detect(in: "(https://stream.place)")
+        if case .link(let url) = wrapped.first?.kind { #expect(url == "https://stream.place") }
+        #expect(wrapped.first?.byteEnd == 21)
+    }
+
     @Test func emailIsNotAMention() {
         #expect(ChatComposer.detect(in: "mail me@example.com").isEmpty)
     }
@@ -244,6 +254,14 @@ struct OAuthFlowTests {
         // A denied authorization surfaces the description.
         await #expect(throws: OAuthError.authorizationDenied("Sign-in was cancelled.")) {
             _ = try await client.completeLogin(pending, callbackURL: URL(string: "tv.aquareum:/?error=access_denied&state=\(pending.state)")!)
+        }
+
+        // RFC 9207: a response without `iss`, or from another issuer, is rejected.
+        await #expect(throws: OAuthError.issuerMismatch) {
+            _ = try await client.completeLogin(pending, callbackURL: URL(string: "tv.aquareum:/?code=c1&state=\(pending.state)")!)
+        }
+        await #expect(throws: OAuthError.issuerMismatch) {
+            _ = try await client.completeLogin(pending, callbackURL: URL(string: "tv.aquareum:/?code=c1&state=\(pending.state)&iss=https%3A%2F%2Fevil.test")!)
         }
 
         let session = try await client.completeLogin(pending, callbackURL: URL(string: "tv.aquareum:/?code=c1&state=\(pending.state)&iss=https%3A%2F%2Fnode.test")!)

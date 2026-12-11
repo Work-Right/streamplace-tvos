@@ -96,8 +96,11 @@ final class CompanionModel {
     func send(_ text: String, replyTo: ChatMessage?) async throws {
         guard let authClient, let me else { throw OAuthError.notSignedIn }
         guard let room = chatRoom, let target = chatTarget else { return }
-        // A handle-only target (from a deep link) must be resolved to a DID for the record.
-        let streamerDID = target.did.hasPrefix("did:") ? target.did : (room.state.streamer?.did ?? target.did)
+        // A handle-only target (from a deep link) must be resolved to a DID for the record:
+        // a handle in `streamer` would be accepted by the PDS but never reach this chat.
+        var streamerDID = target.did.hasPrefix("did:") ? target.did : room.state.streamer?.did
+        if streamerDID == nil { streamerDID = try await api.resolveHandle(target.did) }
+        guard let streamerDID, streamerDID.hasPrefix("did:") else { throw StreamplaceError.invalidResponse }
         let optimistic = try await ChatComposer.send(text: text, streamerDID: streamerDID, replyTo: replyTo,
                                                      as: me, client: authClient, api: api)
         room.insertLocal(optimistic)

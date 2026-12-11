@@ -168,8 +168,10 @@ public actor AuthenticatedClient {
             session.expiresAt = Date().addingTimeInterval(token.expires_in ?? 3600)
             session.dpopNonce = nonce ?? session.dpopNonce
             try store.save(session)
-        } catch let OAuthError.server(status, _, _) where status == 400 || status == 401 {
-            // The refresh token was rejected (revoked or expired).
+        } catch OAuthError.server(_, "invalid_grant", _) {
+            // The refresh token itself was rejected (revoked or expired). Anything
+            // else (a nonce race, clock-skewed DPoP proof, 5xx) is transient: keep
+            // the session and let the caller retry.
             store.clear()
             throw OAuthError.sessionExpired
         }

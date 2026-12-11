@@ -91,6 +91,12 @@ public final class CompanionServer {
     /// code this caps an attacker at 20-in-a-million per window the user opens.
     static let maxFailuresPerSession = 20
 
+    /// Unauthenticated connections must send a hello within this time.
+    static let handshakeTimeout: Duration = .seconds(10)
+    /// Caps on connections that haven't authenticated yet.
+    static let maxPendingPerHost = 4
+    static let maxPending = 32
+
     /// Whether `host` is currently locked out of code pairing.
     public func isLockedOut(host: String, now: Date = Date()) -> Bool {
         guard let until = hostFailures[host]?.lockedUntil else { return false }
@@ -192,7 +198,20 @@ public final class CompanionServer {
 
     private func accept(_ nw: NWConnection) {
         let conn = CompanionConnection(connection: nw, queue: .main)
+        let host = conn.remoteHost
+        let fromHost = pending.values.filter { $0.conn.remoteHost == host }.count
+        guard pending.count < Self.maxPending, fromHost < Self.maxPendingPerHost else {
+            nw.cancel()
+            return
+        }
         pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce())
+        // Drop peers that connect and never authenticate.
+        Task { @MainActor [weak self, weak conn] in
+            try? await Task.sleep(for: Self.handshakeTimeout)
+            guard let self, let conn, self.pending[ObjectIdentifier(conn)] != nil else { return }
+            self.pending.removeValue(forKey: ObjectIdentifier(conn))
+            conn.cancel()
+        }
         conn.start { [weak self, weak conn] event in
             Task { @MainActor in
                 guard let self, let conn else { return }

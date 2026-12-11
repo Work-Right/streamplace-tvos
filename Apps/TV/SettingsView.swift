@@ -75,8 +75,11 @@ struct SettingsView: View {
     }
 
     /// A bare IP or `.local` host is almost certainly a dev node on plain HTTP.
+    /// Bare addresses that should get plain http://: localhost, `.local` names,
+    /// IPv4 literals and bracketed IPv6 literals ("[fe80::1]:38080").
     private func looksLikeLAN(_ s: String) -> Bool {
-        let host = s.split(separator: ":").first.map(String.init) ?? s
-        return host.hasSuffix(".local") || host.allSatisfy { $0.isNumber || $0 == "." }
+        if s.hasPrefix("[") { return true }
+        let host = (s.split(separator: ":").first.map(String.init) ?? s).lowercased()
+        return host == "localhost" || host.hasSuffix(".local") || host.allSatisfy { $0.isNumber || $0 == "." }
     }
 }

@@ -50,7 +50,7 @@ case "${1:-up}" in
       -e SP_NO_FIREHOSE="${SP_NO_FIREHOSE:-true}" \
       -e SP_APP_BUNDLE_ID=place.stream.workright.companion \
       ${SP_SYNDICATE:+-e SP_SYNDICATE="$SP_SYNDICATE"} \
-      "${oauth_env[@]}" \
+      ${oauth_env[@]+"${oauth_env[@]}"} \
       "$IMAGE" >/dev/null
     printf 'waiting for node'
     for _ in $(seq 1 60); do health && break; printf .; sleep 1; done; echo
