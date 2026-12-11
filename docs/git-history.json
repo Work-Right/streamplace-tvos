@@ -1,5 +1,13 @@
 [
   {
+    "hash": "44f03c817a3d5da1be3bdeb261d6c10aaeee44f2",
+    "short_hash": "44f03c8",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:37:17-08:00",
+    "message": "feat(companion): iOS/iPadOS second-screen app — pair, follow TV, live chat, sign in, remote\n\n- NavigationSplitView (iPad sidebar+detail, iPhone stack)\n- Discovers TVs over Bonjour, 6-digit pairing, token-proof reconnect\n- Follows the TV's now-playing into its chat; Play on TV / chat overlay /\n  stop remote controls; browse live streams on the TV's node\n- Chat with replies, delete own messages, scroll-follow, pinned\n- Sign in via node OAuth in ASWebAuthenticationSession; Keychain session\n- Exact-host link matching for tappable facets\n\nVerified end to end across tvOS + iOS simulators against stream.place:\npairing, reconnect, phone→TV play command, synced chat.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 8
+  },
+  {
     "hash": "efa71100f402432da57e7244bd1487ae0daba509",
     "short_hash": "efa7110",
     "author": "Bryan Guffey",

@@ -26,7 +26,7 @@ struct SignInView: View {
                 } header: {
                     Text("Your handle")
                 } footer: {
-                    Text("Use your Bluesky or other atproto account. You'll confirm on your account's sign-in page, then come back here. Signing in through \(model.nodeURL.host() ?? "Streamplace").")
+                    Text("Use your Bluesky or other atproto account. You'll confirm on your account's sign-in page, then come back here. Signing in through \(model.signInNodeURL.host() ?? "Streamplace").")
                 }
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
@@ -96,7 +96,7 @@ struct CompanionSettingsView: View {
                                     Text(preset.url.absoluteString).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if model.nodeURL == preset.url { Image(systemName: "checkmark") }
+                                if model.signInNodeURL == preset.url { Image(systemName: "checkmark") }
                             }
                         }
                     }

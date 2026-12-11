@@ -87,6 +87,17 @@
       "created_at": "2026-12-10T17:23:14.210861-08:00",
       "updated_at": "2026-12-10T17:23:14.210861-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":85}"
+    },
+    {
+      "id": 9,
+      "change_id": "a35cfee7-a1b0-4c3c-a691-ef57c66b5248",
+      "node_type": "outcome",
+      "title": "End-to-end verified in simulators: browse, HLS playback, chat overlay, Bonjour pairing, token reconnect, phone→TV play, synced chat",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:37:23.879622-08:00",
+      "updated_at": "2026-12-10T17:37:23.879622-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"44f03c8\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -177,6 +188,17 @@
       "weight": 1.0,
       "rationale": "security review outcome",
       "created_at": "2026-12-10T17:23:18.025786-08:00"
+    },
+    {
+      "id": 9,
+      "from_node_id": 7,
+      "to_node_id": 9,
+      "from_change_id": "8afaa022-b4c8-40ec-aa0d-3487203d040e",
+      "to_change_id": "a35cfee7-a1b0-4c3c-a691-ef57c66b5248",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Verified after hardening + companion build",
+      "created_at": "2026-12-10T17:38:49.957987-08:00"
     }
   ]
 }

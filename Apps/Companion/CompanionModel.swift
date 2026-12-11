@@ -127,6 +127,8 @@ final class CompanionModel {
     }
 
     /// Uses the TV's node once connected, so browsing matches what the TV can play.
+    /// Read-only: sign-in stays pinned to `signInNodeURL`, which only Settings can change,
+    /// so a paired TV can never steer the user's OAuth login to a node it controls.
     func adoptTVNode(_ url: URL) {
         guard url != nodeURL else { return }
         nodeURL = url
@@ -137,6 +139,7 @@ final class CompanionModel {
 
     func setNode(_ url: URL) {
         NodeSettings.current = url
+        signInNodeURL = url
         adoptTVNode(url)
     }
 
@@ -144,8 +147,11 @@ final class CompanionModel {
 
     var isSignedIn: Bool { authClient != nil }
 
+    /// The node the user chose in Settings. Never taken from the TV.
+    private(set) var signInNodeURL: URL = NodeSettings.current
+
     func oauthClient() -> OAuthClient {
-        OAuthClient(nodeURL: nodeURL, appScheme: Self.appScheme)
+        OAuthClient(nodeURL: signInNodeURL, appScheme: Self.appScheme)
     }
 
     func completeSignIn(_ session: OAuthSession) async throws {
