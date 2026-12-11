@@ -1,0 +1,10 @@
+[
+  {
+    "hash": "2accddeeefbdc794b4651d7d50264b8dbc4d89f8",
+    "short_hash": "2accdde",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:13:18-08:00",
+    "message": "feat(kit): StreamplaceKit package with livestream models and TV↔phone companion protocol\n\nBonjour-advertised TCP server on the TV, browser/client on iOS, with\ncode-based pairing, persisted device tokens, now-playing broadcast and\nremote commands. Length-prefixed JSON framing (NWProtocolWebSocket's\nhandshake was unreliable for peer connections).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 9
+  }
+]

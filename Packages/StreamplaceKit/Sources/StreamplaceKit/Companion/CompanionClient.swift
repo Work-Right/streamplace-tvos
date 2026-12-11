@@ -2,14 +2,46 @@ import Foundation
 import Network
 import Observation
 
-/// Phone/iPad-side companion client: browses for Apple TVs running
-/// Streamplace, pairs with one, and mirrors its now-playing state.
+/// Stores the per-TV tokens the phone was issued at pairing, keyed by tvID.
+public protocol CompanionTokenStore: Sendable {
+    func token(forTV tvID: String) -> String?
+    func save(token: String, forTV tvID: String)
+    func removeToken(forTV tvID: String)
+}
+
+public struct UserDefaultsCompanionTokenStore: CompanionTokenStore, @unchecked Sendable {
+    private let defaults: UserDefaults
+    private let key = "place.stream.companion.tvTokens.v2"
+
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    public func token(forTV tvID: String) -> String? {
+        (defaults.dictionary(forKey: key) as? [String: String])?[tvID]
+    }
+
+    public func save(token: String, forTV tvID: String) {
+        var all = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all[tvID] = token
+        defaults.set(all, forKey: key)
+    }
+
+    public func removeToken(forTV tvID: String) {
+        var all = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all.removeValue(forKey: tvID)
+        defaults.set(all, forKey: key)
+    }
+}
+
+/// The phone/iPad side of the companion link. It browses for Apple TVs
+/// running Streamplace, pairs with one, and mirrors what that TV is playing.
 @MainActor
 @Observable
 public final class CompanionClient {
     public struct DiscoveredTV: Identifiable, Hashable, Sendable {
-        public let id: String
+        public var id: String { name }
         public let name: String
+        /// From the Bonjour TXT record. Used to recognise TVs we've paired with.
+        public let tvID: String?
         public let endpoint: NWEndpoint
     }
 
@@ -27,19 +59,22 @@ public final class CompanionClient {
 
     private let deviceID: String
     private let deviceName: String
+    private let tokens: CompanionTokenStore
     private let defaults: UserDefaults
     private var browser: NWBrowser?
     private var connection: CompanionConnection?
     private var target: DiscoveredTV?
     private var heartbeat: Task<Void, Never>?
     private var connectTimeout: Task<Void, Never>?
+    /// The handshake in progress on the current connection.
+    private var handshake: (tvNonce: String, clientNonce: String, tvID: String, usedToken: String?)?
 
-    private static let tokensKey = "place.stream.companion.tvTokens"
-    private static let lastTVKey = "place.stream.companion.lastTV"
+    private static let lastTVKey = "place.stream.companion.lastTVID"
 
-    public init(deviceID: String, deviceName: String, defaults: UserDefaults = .standard) {
+    public init(deviceID: String, deviceName: String, tokens: CompanionTokenStore = UserDefaultsCompanionTokenStore(), defaults: UserDefaults = .standard) {
         self.deviceID = deviceID
         self.deviceName = deviceName
+        self.tokens = tokens
         self.defaults = defaults
     }
 
@@ -54,18 +89,20 @@ public final class CompanionClient {
         guard browser == nil else { return }
         let params = NWParameters()
         params.includePeerToPeer = true
-        let browser = NWBrowser(for: .bonjour(type: CompanionProtocol.bonjourType, domain: nil), using: params)
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: CompanionProtocol.bonjourType, domain: nil), using: params)
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             let tvs: [DiscoveredTV] = results.compactMap { result in
                 guard case .service(let name, _, _, _) = result.endpoint else { return nil }
-                return DiscoveredTV(id: name, name: name, endpoint: result.endpoint)
-            }.sorted { $0.name < $1.name }
+                var tvID: String?
+                if case .bonjour(let txt) = result.metadata { tvID = txt[CompanionProtocol.txtTVIDKey] }
+                return DiscoveredTV(name: name, tvID: tvID, endpoint: result.endpoint)
+            }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             Task { @MainActor in self?.updateDiscovered(tvs) }
         }
         browser.stateUpdateHandler = { [weak self] state in
             if case .failed(let error) = state {
                 Task { @MainActor in
-                    self?.state = .failed("Couldn't search for TVs: \(error.localizedDescription). Check Local Network permission in Settings.")
+                    self?.state = .failed("Couldn't search for TVs (\(error.localizedDescription)). Check that Local Network access is on for Streamplace Remote in Settings.")
                     self?.browser = nil
                 }
             }
@@ -79,11 +116,16 @@ public final class CompanionClient {
         browser = nil
     }
 
+    public func isPaired(_ tv: DiscoveredTV) -> Bool {
+        guard let id = tv.tvID else { return false }
+        return tokens.token(forTV: id) != nil
+    }
+
     private func updateDiscovered(_ tvs: [DiscoveredTV]) {
         discovered = tvs
-        // Auto-reconnect to the last TV we paired with.
+        // Reconnect automatically to the last TV we were paired with.
         if case .idle = state, let last = defaults.string(forKey: Self.lastTVKey),
-           let tv = tvs.first(where: { $0.name == last }), token(for: tv.name) != nil {
+           let tv = tvs.first(where: { $0.tvID == last }), isPaired(tv) {
             connect(to: tv)
         }
     }
@@ -91,18 +133,16 @@ public final class CompanionClient {
     // MARK: Connection
 
     public func connect(to tv: DiscoveredTV, code: String? = nil) {
-        disconnect(forget: false)
+        tearDown()
         target = tv
         state = .connecting(tvName: tv.name)
         let conn = CompanionConnection(to: tv.endpoint)
         connection = conn
-        connectTimeout?.cancel()
         connectTimeout = Task { [weak self, weak conn] in
             try? await Task.sleep(for: .seconds(10))
             guard let self, !Task.isCancelled, let conn, conn === self.connection,
                   case .connecting = self.state else { return }
-            conn.cancel()
-            self.connection = nil
+            self.tearDown()
             self.state = .failed("Couldn't reach \(tv.name). Make sure Streamplace is open on the TV and both devices are on the same network.")
         }
         conn.start { [weak self, weak conn] event in
@@ -118,65 +158,120 @@ public final class CompanionClient {
         connect(to: tv, code: code)
     }
 
-    /// Disconnects. With `forget`, also stops auto-reconnecting to this TV.
+    /// Disconnects. With `forget`, also stops reconnecting to this TV automatically.
     public func disconnect(forget: Bool = true) {
-        heartbeat?.cancel()
-        heartbeat = nil
-        connectTimeout?.cancel()
-        connection?.cancel()
-        connection = nil
-        nowPlaying = nil
+        tearDown()
         if forget { defaults.removeObject(forKey: Self.lastTVKey) }
         state = .idle
+    }
+
+    /// Removes this phone's pairing with the TV it's connected to (or last targeted).
+    public func unpair() {
+        if case .connected(let w) = state { tokens.removeToken(forTV: w.tvID) }
+        else if let id = target?.tvID { tokens.removeToken(forTV: id) }
+        disconnect(forget: true)
     }
 
     public func send(_ message: CompanionMessage) {
         connection?.send(message)
     }
 
+    private func tearDown() {
+        heartbeat?.cancel()
+        heartbeat = nil
+        connectTimeout?.cancel()
+        connectTimeout = nil
+        connection?.cancel()
+        connection = nil
+        handshake = nil
+        nowPlaying = nil
+    }
+
+    private func fail(_ message: String) {
+        tearDown()
+        state = .failed(message)
+    }
+
     private func handle(_ event: CompanionConnection.Event, tv: DiscoveredTV, code: String?) {
         switch event {
         case .ready:
-            connection?.send(.hello(.init(
-                deviceID: deviceID,
-                deviceName: deviceName,
-                pairingCode: code,
-                token: code == nil ? token(for: tv.name) : nil
-            )))
+            break // wait for the TV's challenge
         case .message(let msg):
-            switch msg {
-            case .welcome(let welcome):
-                connectTimeout?.cancel()
-                saveToken(welcome.token, for: tv.name)
-                defaults.set(tv.name, forKey: Self.lastTVKey)
-                state = .connected(welcome)
-                startHeartbeat()
-            case .rejected(let reason):
-                connection?.cancel()
-                connection = nil
-                if reason == "Pairing required" {
-                    state = .needsCode(tvName: tv.name, message: nil)
-                } else if reason == "Incorrect code" || reason == "Not paired" {
-                    removeToken(for: tv.name)
-                    state = .needsCode(tvName: tv.name, message: reason == "Incorrect code" ? "That code didn't match. Try the one on your TV." : nil)
-                } else {
-                    state = .failed(reason)
-                }
-            case .nowPlaying(let np):
-                nowPlaying = np
-            case .pong, .hello, .play, .stop, .setChatOverlay, .ping:
-                break
-            }
+            handle(msg, tv: tv, code: code)
         case .closed(let error):
-            heartbeat?.cancel()
-            connection = nil
-            nowPlaying = nil
-            switch state {
-            case .needsCode, .failed:
-                break
-            default:
-                state = .failed(error.map { "Lost connection to \(tv.name): \($0.localizedDescription)" } ?? "\(tv.name) disconnected")
+            let wasConnected: Bool = { if case .connected = state { return true } else { return false } }()
+            let wasConnecting: Bool = { if case .connecting = state { return true } else { return false } }()
+            tearDown()
+            if wasConnected || wasConnecting {
+                state = .failed(error.map { "Lost connection to \(tv.name): \($0.localizedDescription)" } ?? "\(tv.name) disconnected.")
             }
+        }
+    }
+
+    private func handle(_ msg: CompanionMessage, tv: DiscoveredTV, code: String?) {
+        switch msg {
+        case .challenge(let challenge):
+            guard handshake == nil else { return }
+            guard challenge.protocolVersion == CompanionProtocol.version else {
+                return fail(CompanionMessage.RejectReason.unsupportedVersion.message)
+            }
+            // If Bonjour told us the TV's ID, the TV must claim that same ID.
+            if let advertised = tv.tvID, advertised != challenge.tvID {
+                return fail("\(tv.name) didn't identify itself correctly. Try again.")
+            }
+            let clientNonce = CompanionProtocol.makeNonce()
+            let token = code == nil ? tokens.token(forTV: challenge.tvID) : nil
+            if code == nil && token == nil {
+                tearDown()
+                state = .needsCode(tvName: tv.name, message: nil)
+                return
+            }
+            let proof = token.map {
+                CompanionProtocol.clientProof(token: $0, tvNonce: challenge.nonce, deviceID: deviceID, clientNonce: clientNonce)
+            }
+            handshake = (challenge.nonce, clientNonce, challenge.tvID, token)
+            connection?.send(.hello(.init(deviceID: deviceID, deviceName: deviceName, clientNonce: clientNonce, pairingCode: code, proof: proof)))
+
+        case .welcome(let welcome):
+            guard let hs = handshake, welcome.tvID == hs.tvID else {
+                return fail("\(tv.name) sent an unexpected response. Try again.")
+            }
+            if let used = hs.usedToken {
+                let expected = CompanionProtocol.serverProof(token: used, tvNonce: hs.tvNonce, clientNonce: hs.clientNonce)
+                guard let proof = welcome.serverProof, CompanionProtocol.proofsMatch(proof, expected) else {
+                    return fail("Couldn't verify \(tv.name). If you reset the TV app, pair again.")
+                }
+            } else {
+                guard let newToken = welcome.newToken else {
+                    return fail("\(tv.name) didn't complete pairing. Try again.")
+                }
+                tokens.save(token: newToken, forTV: welcome.tvID)
+            }
+            connectTimeout?.cancel()
+            defaults.set(welcome.tvID, forKey: Self.lastTVKey)
+            state = .connected(welcome)
+            startHeartbeat()
+
+        case .rejected(let reason):
+            if reason == .pairingRequired || reason == .notPaired, let id = handshake?.tvID {
+                tokens.removeToken(forTV: id)
+            }
+            tearDown()
+            switch reason {
+            case .pairingRequired, .notPaired:
+                state = .needsCode(tvName: tv.name, message: nil)
+            case .incorrectCode, .pairingClosed, .lockedOut:
+                state = .needsCode(tvName: tv.name, message: reason.message)
+            case .unsupportedVersion:
+                state = .failed(reason.message)
+            }
+
+        case .nowPlaying(let np):
+            guard case .connected = state else { return }
+            nowPlaying = np
+
+        case .pong, .hello, .play, .stop, .setChatOverlay, .ping:
+            break
         }
     }
 
@@ -189,23 +284,5 @@ public final class CompanionClient {
                 self?.connection?.send(.ping)
             }
         }
-    }
-
-    // MARK: Token storage (per TV name)
-
-    private func token(for tv: String) -> String? {
-        (defaults.dictionary(forKey: Self.tokensKey) as? [String: String])?[tv]
-    }
-
-    private func saveToken(_ token: String, for tv: String) {
-        var all = (defaults.dictionary(forKey: Self.tokensKey) as? [String: String]) ?? [:]
-        all[tv] = token
-        defaults.set(all, forKey: Self.tokensKey)
-    }
-
-    private func removeToken(for tv: String) {
-        var all = (defaults.dictionary(forKey: Self.tokensKey) as? [String: String]) ?? [:]
-        all.removeValue(forKey: tv)
-        defaults.set(all, forKey: Self.tokensKey)
     }
 }

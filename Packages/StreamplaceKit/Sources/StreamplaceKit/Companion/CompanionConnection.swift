@@ -66,14 +66,28 @@ public final class CompanionConnection: @unchecked Sendable {
     }
 
     public func send(_ message: CompanionMessage) {
-        guard let body = try? message.encoded() else { return }
+        guard let frame = Self.frame(message) else { return }
+        connection.send(content: frame, completion: .contentProcessed { [weak self] error in
+            if let error { self?.close(error) }
+        })
+    }
+
+    /// Sends a final message, then closes once it has been handed to the
+    /// network (so a rejection reason actually reaches the peer).
+    public func sendThenClose(_ message: CompanionMessage) {
+        guard let frame = Self.frame(message) else { return cancel() }
+        connection.send(content: frame, isComplete: true, completion: .contentProcessed { [weak self] _ in
+            self?.close(nil)
+        })
+    }
+
+    static func frame(_ message: CompanionMessage) -> Data? {
+        guard let body = try? message.encoded() else { return nil }
         var frame = Data(capacity: body.count + 4)
         var len = UInt32(body.count).bigEndian
         withUnsafeBytes(of: &len) { frame.append(contentsOf: $0) }
         frame.append(body)
-        connection.send(content: frame, completion: .contentProcessed { [weak self] error in
-            if let error { self?.close(error) }
-        })
+        return frame
     }
 
     public func cancel() {

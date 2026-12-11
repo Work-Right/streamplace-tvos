@@ -11,12 +11,18 @@ final class MemoryPairedDeviceStore: PairedDeviceStore, @unchecked Sendable {
     func removeAll() { lock.withLock { tokens.removeAll() } }
 }
 
-/// Collects messages from a raw client connection for assertions.
+final class MemoryTokenStore: CompanionTokenStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: [String: String] = [:]
+    func token(forTV tvID: String) -> String? { lock.withLock { tokens[tvID] } }
+    func save(token: String, forTV tvID: String) { lock.withLock { tokens[tvID] = token } }
+    func removeToken(forTV tvID: String) { lock.withLock { _ = tokens.removeValue(forKey: tvID) } }
+}
+
+/// Collects messages from a raw connection, for protocol-level assertions.
 actor Inbox {
     var messages: [CompanionMessage] = []
-    var ready = false
     func append(_ m: CompanionMessage) { messages.append(m) }
-    func markReady() { ready = true }
 
     func waitFor(_ timeout: Duration = .seconds(5), where predicate: @Sendable (CompanionMessage) -> Bool) async throws -> CompanionMessage {
         let deadline = ContinuousClock.now + timeout
@@ -24,27 +30,57 @@ actor Inbox {
             if let m = messages.first(where: predicate) { return m }
             try await Task.sleep(for: .milliseconds(20))
         }
-        throw CancellationError()
+        throw TimeoutError()
     }
 
-    func waitReady() async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !ready && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
-        if !ready { throw CancellationError() }
+    func challenge() async throws -> CompanionMessage.Challenge {
+        let m = try await waitFor { if case .challenge = $0 { true } else { false } }
+        guard case .challenge(let c) = m else { throw TimeoutError() }
+        return c
     }
 }
 
+struct TimeoutError: Error {}
+
+@MainActor
+func waitUntil(_ timeout: Duration = .seconds(5), _ cond: @MainActor () -> Bool) async throws {
+    let deadline = ContinuousClock.now + timeout
+    while !cond() {
+        if ContinuousClock.now > deadline { throw TimeoutError() }
+        try await Task.sleep(for: .milliseconds(20))
+    }
+}
+
+@MainActor
+func startServer(tvID: String = "tv-\(UUID().uuidString.prefix(6))", store: PairedDeviceStore = MemoryPairedDeviceStore()) async throws -> (CompanionServer, NWEndpoint.Port) {
+    let server = CompanionServer(tvID: tvID, tvName: "Test TV \(UUID().uuidString.prefix(6))", nodeURL: URL(string: "https://stream.place")!, store: store)
+    server.start()
+    try await waitUntil { server.listenerPort != nil && server.isAdvertising }
+    return (server, server.listenerPort!)
+}
+
+func rawConnect(port: NWEndpoint.Port) -> (CompanionConnection, Inbox) {
+    let inbox = Inbox()
+    let conn = CompanionConnection(to: .hostPort(host: "127.0.0.1", port: port))
+    conn.start { event in
+        if case .message(let m) = event { Task { await inbox.append(m) } }
+    }
+    return (conn, inbox)
+}
+
 @Suite("Companion protocol")
-struct CompanionTests {
+struct CompanionProtocolTests {
     @Test func messagesRoundTrip() throws {
+        let node = URL(string: "https://stream.place")!
         let msgs: [CompanionMessage] = [
-            .hello(.init(deviceID: "d", deviceName: "iPhone", pairingCode: "1234", token: nil)),
+            .hello(.init(deviceID: "d", deviceName: "iPhone", clientNonce: "n", pairingCode: "1234", proof: nil)),
             .play(streamer: ProfileRef(did: "did:plc:x", handle: "a.test")),
             .stop,
             .setChatOverlay(visible: true),
-            .welcome(.init(tvID: "tv", tvName: "Living Room", token: "t", nodeURL: URL(string: "https://stream.place")!)),
-            .rejected(reason: "nope"),
-            .nowPlaying(.init(streamer: ProfileRef(did: "did:plc:x", handle: "a.test"), title: "hi", nodeURL: URL(string: "https://stream.place")!, chatOverlayVisible: false)),
+            .challenge(.init(tvID: "tv", tvName: "Living Room", nonce: "abc")),
+            .welcome(.init(tvID: "tv", tvName: "Living Room", nodeURL: node, newToken: "t", serverProof: nil)),
+            .rejected(reason: .lockedOut),
+            .nowPlaying(.init(streamer: ProfileRef(did: "did:plc:x", handle: "a.test"), title: "hi", nodeURL: node, chatOverlayVisible: false)),
             .nowPlaying(nil),
             .ping, .pong,
         ]
@@ -54,98 +90,195 @@ struct CompanionTests {
         }
     }
 
-    @Test func pairingCodeShape() {
+    @Test func randomnessAndProofs() {
         let code = CompanionProtocol.makePairingCode()
         #expect(code.count == 4)
         #expect(code.allSatisfy { $0.isNumber })
-        #expect(CompanionProtocol.makeToken().count >= 30)
+        #expect(CompanionProtocol.makeToken().count == 32)
+        #expect(CompanionProtocol.makeToken() != CompanionProtocol.makeToken())
+
+        let p1 = CompanionProtocol.clientProof(token: "t", tvNonce: "a", deviceID: "d", clientNonce: "c")
+        #expect(CompanionProtocol.proofsMatch(p1, CompanionProtocol.clientProof(token: "t", tvNonce: "a", deviceID: "d", clientNonce: "c")))
+        #expect(!CompanionProtocol.proofsMatch(p1, CompanionProtocol.clientProof(token: "t", tvNonce: "b", deviceID: "d", clientNonce: "c")))
+        #expect(!CompanionProtocol.proofsMatch(p1, CompanionProtocol.clientProof(token: "u", tvNonce: "a", deviceID: "d", clientNonce: "c")))
+        // Client and server proofs are domain-separated.
+        #expect(p1 != CompanionProtocol.serverProof(token: "t", tvNonce: "a", clientNonce: "c"))
+    }
+}
+
+@Suite("Companion pairing", .serialized)
+@MainActor
+struct CompanionPairingTests {
+    func client(_ tokens: CompanionTokenStore) -> CompanionClient {
+        let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
+        return CompanionClient(deviceID: "phone-1", deviceName: "Test Phone", tokens: tokens, defaults: defaults)
     }
 
-    @MainActor
-    @Test func pairThenReconnectWithToken() async throws {
-        let store = MemoryPairedDeviceStore()
-        let server = CompanionServer(tvID: "tv1", tvName: "Test TV \(UUID().uuidString.prefix(6))", nodeURL: URL(string: "https://stream.place")!, store: store)
+    func tv(_ server: CompanionServer, port: NWEndpoint.Port) -> CompanionClient.DiscoveredTV {
+        .init(name: server.tvName, tvID: server.tvID, endpoint: .hostPort(host: "127.0.0.1", port: port))
+    }
+
+    @Test func pairWithCodeThenReconnectWithProof() async throws {
+        let (server, port) = try await startServer()
+        defer { server.stop() }
         var commands: [CompanionServer.Command] = []
         server.onCommand = { commands.append($0) }
-        server.start()
-        defer { server.stop() }
+        let tokens = MemoryTokenStore()
+        let phone = client(tokens)
 
-        let port = try await waitForPort(server)
+        // No token yet: the client asks for a code.
+        phone.connect(to: tv(server, port: port))
+        try await waitUntil { if case .needsCode = phone.state { true } else { false } }
 
-        // 1. Wrong code is rejected.
-        let (c0, inbox0) = try await connect(port: port)
-        c0.send(.hello(.init(deviceID: "phone", deviceName: "Phone", pairingCode: "XXXX", token: nil)))
-        let r0 = try await inbox0.waitFor { if case .rejected = $0 { true } else { false } }
-        #expect(r0 == .rejected(reason: "Incorrect code"))
-        c0.cancel()
+        // Pairing closed: the code is refused even if correct.
+        phone.submit(code: server.pairingCode)
+        try await waitUntil { phone.state == .needsCode(tvName: server.tvName, message: CompanionMessage.RejectReason.pairingClosed.message) }
 
-        // 2. Correct code → welcome + nowPlaying(nil), code rotates.
-        let code = server.pairingCode
-        let (c1, inbox1) = try await connect(port: port)
-        c1.send(.hello(.init(deviceID: "phone", deviceName: "Phone", pairingCode: code, token: nil)))
-        let w = try await inbox1.waitFor { if case .welcome = $0 { true } else { false } }
-        guard case .welcome(let welcome) = w else { Issue.record("no welcome"); return }
-        #expect(welcome.tvID == "tv1")
-        _ = try await inbox1.waitFor { $0 == .nowPlaying(nil) }
-        #expect(server.connectedDevices.map(\.id) == ["phone"])
+        // Pairing open: the right code pairs and closes pairing.
+        server.openPairing()
+        phone.submit(code: server.pairingCode)
+        try await waitUntil { phone.connectedTVName != nil }
+        #expect(tokens.token(forTV: server.tvID) != nil)
+        #expect(server.isPairingOpen == false)
+        #expect(server.lastPairedDevice?.id == "phone-1")
+        #expect(server.connectedDevices.map(\.id) == ["phone-1"])
 
-        // Commands are forwarded.
-        c1.send(.setChatOverlay(visible: true))
-        c1.send(.play(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test")))
+        // Commands are forwarded, and now-playing is mirrored.
+        phone.send(.setChatOverlay(visible: true))
+        phone.send(.play(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test")))
         try await waitUntil { commands.count == 2 }
         #expect(commands == [.setChatOverlay(true), .play(ProfileRef(did: "did:plc:abc", handle: "abc.test"))])
-
-        // Now-playing broadcasts reach the phone.
         let np = CompanionMessage.NowPlaying(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test"), title: "Live", nodeURL: URL(string: "https://stream.place")!, chatOverlayVisible: true)
         server.publish(np)
-        _ = try await inbox1.waitFor { $0 == .nowPlaying(np) }
-        c1.cancel()
+        try await waitUntil { phone.nowPlaying == np }
 
-        // 3. Reconnect with the token, no code needed; gets current nowPlaying.
-        let (c2, inbox2) = try await connect(port: port)
-        c2.send(.hello(.init(deviceID: "phone", deviceName: "Phone", pairingCode: nil, token: welcome.token)))
-        _ = try await inbox2.waitFor { if case .welcome = $0 { true } else { false } }
-        _ = try await inbox2.waitFor { $0 == .nowPlaying(np) }
-        c2.cancel()
-
-        // 4. Unpaired commands are refused.
-        let (c3, inbox3) = try await connect(port: port)
-        c3.send(.stop)
-        _ = try await inbox3.waitFor { $0 == .rejected(reason: "Not paired") }
-        c3.cancel()
-        #expect(!commands.contains(.stop))
+        // Reconnect: proof-based, no code, and the current now-playing arrives.
+        phone.disconnect(forget: false)
+        try await waitUntil { server.connectedDevices.isEmpty }
+        phone.connect(to: tv(server, port: port))
+        try await waitUntil { phone.connectedTVName != nil && phone.nowPlaying == np }
     }
 
-    // MARK: helpers
+    @Test func impostorTVIsNotTrusted() async throws {
+        // The real TV pairs the phone.
+        let (real, realPort) = try await startServer(tvID: "living-room")
+        let tokens = MemoryTokenStore()
+        let phone = client(tokens)
+        real.openPairing()
+        phone.connect(to: tv(real, port: realPort), code: real.pairingCode)
+        try await waitUntil { phone.connectedTVName != nil }
+        phone.disconnect(forget: false)
+        real.stop()
 
-    @MainActor
-    private func waitForPort(_ server: CompanionServer) async throws -> NWEndpoint.Port {
-        try await waitUntil { server.isAdvertising && server.listenerPort != nil }
-        return server.listenerPort!
+        // An impostor claims the same tvID but has a different token on file
+        // for this phone. The phone's proof fails there, so the impostor can't
+        // admit it, and the phone is never shown as connected.
+        let fake = MemoryPairedDeviceStore()
+        fake.save(token: "attacker-token", for: "phone-1", name: "x")
+        let (impostor, port) = try await startServer(tvID: "living-room", store: fake)
+        defer { impostor.stop() }
+        phone.connect(to: tv(impostor, port: port))
+        try await waitUntil { if case .needsCode = phone.state { true } else { false } }
+        #expect(phone.connectedTVName == nil)
+        #expect(impostor.connectedDevices.isEmpty)
     }
 
-    @MainActor
-    private func waitUntil(_ timeout: Duration = .seconds(5), _ cond: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !cond() {
-            if ContinuousClock.now > deadline { throw CancellationError() }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-    }
-
-    private func connect(port: NWEndpoint.Port) async throws -> (CompanionConnection, Inbox) {
-        let inbox = Inbox()
-        let conn = CompanionConnection(to: .hostPort(host: "127.0.0.1", port: port))
-        conn.start { event in
-            Task {
+    @Test func forgedServerProofIsDetected() async throws {
+        // A raw listener that answers any hello with a bogus welcome.
+        let listener = try NWListener(using: CompanionConnection.parameters())
+        let holder = ConnHolder()
+        listener.newConnectionHandler = { nw in
+            let conn = CompanionConnection(connection: nw)
+            holder.conn = conn
+            conn.start { event in
                 switch event {
-                case .ready: await inbox.markReady()
-                case .message(let m): await inbox.append(m)
-                case .closed: break
+                case .ready:
+                    conn.send(.challenge(.init(tvID: "tv-x", tvName: "Fake", nonce: "n")))
+                case .message(.hello):
+                    conn.send(.welcome(.init(tvID: "tv-x", tvName: "Fake", nodeURL: URL(string: "https://evil.example")!, newToken: nil, serverProof: "bogus")))
+                default: break
                 }
             }
         }
-        try await inbox.waitReady()
-        return (conn, inbox)
+        let ready = ConnHolder()
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.isReady = true } }
+        listener.start(queue: .main)
+        defer { listener.cancel() }
+        try await waitUntil { ready.isReady }
+
+        let tokens = MemoryTokenStore()
+        tokens.save(token: "real", forTV: "tv-x")
+        let phone = client(tokens)
+        phone.connect(to: .init(name: "Fake", tvID: "tv-x", endpoint: .hostPort(host: "127.0.0.1", port: listener.port!)))
+        try await waitUntil { if case .failed = phone.state { true } else { false } }
+        #expect(phone.connectedTVName == nil)
     }
+
+    @Test func advertisedIDMismatchIsRejected() async throws {
+        let (server, port) = try await startServer(tvID: "actual-id")
+        defer { server.stop() }
+        let phone = client(MemoryTokenStore())
+        phone.connect(to: .init(name: server.tvName, tvID: "advertised-other-id", endpoint: .hostPort(host: "127.0.0.1", port: port)))
+        try await waitUntil { if case .failed = phone.state { true } else { false } }
+    }
+
+    @Test func wrongCodesRotateAndLockOut() async throws {
+        let (server, port) = try await startServer()
+        defer { server.stop() }
+        server.openPairing()
+
+        var codesSeen: Set<String> = []
+        for _ in 0..<CompanionServer.maxFailedAttempts {
+            let before = server.pairingCode
+            codesSeen.insert(before)
+            let (c, inbox) = rawConnect(port: port)
+            _ = try await inbox.challenge()
+            let guess = before == "0000" ? "1111" : "0000"
+            c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: guess, proof: nil)))
+            _ = try await inbox.waitFor { $0 == .rejected(reason: .incorrectCode) }
+            c.cancel()
+        }
+        // Codes rotate on each miss. Allow one collision, since repeats happen 1 time in 10,000.
+        #expect(codesSeen.count >= CompanionServer.maxFailedAttempts - 1)
+        #expect(server.pairingLockedUntil != nil)
+
+        // While locked, even the correct code is refused.
+        let (c, inbox) = rawConnect(port: port)
+        _ = try await inbox.challenge()
+        c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: server.pairingCode, proof: nil)))
+        _ = try await inbox.waitFor { $0 == .rejected(reason: .lockedOut) }
+        c.cancel()
+    }
+
+    @Test func unpairedCommandsAreRefused() async throws {
+        let (server, port) = try await startServer()
+        defer { server.stop() }
+        var commands: [CompanionServer.Command] = []
+        server.onCommand = { commands.append($0) }
+        let (c, inbox) = rawConnect(port: port)
+        _ = try await inbox.challenge()
+        c.send(.stop)
+        _ = try await inbox.waitFor { $0 == .rejected(reason: .notPaired) }
+        #expect(commands.isEmpty)
+        c.cancel()
+    }
+
+    @Test func forgedClientProofIsRefused() async throws {
+        let store = MemoryPairedDeviceStore()
+        store.save(token: "real-token", for: "phone-1", name: "Phone")
+        let (server, port) = try await startServer(store: store)
+        defer { server.stop() }
+        let (c, inbox) = rawConnect(port: port)
+        let challenge = try await inbox.challenge()
+        let forged = CompanionProtocol.clientProof(token: "guess", tvNonce: challenge.nonce, deviceID: "phone-1", clientNonce: "n")
+        c.send(.hello(.init(deviceID: "phone-1", deviceName: "Phone", clientNonce: "n", pairingCode: nil, proof: forged)))
+        _ = try await inbox.waitFor { $0 == .rejected(reason: .pairingRequired) }
+        #expect(server.connectedDevices.isEmpty)
+        c.cancel()
+    }
+}
+
+final class ConnHolder: @unchecked Sendable {
+    var conn: CompanionConnection?
+    var isReady = false
 }

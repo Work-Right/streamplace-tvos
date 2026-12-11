@@ -1,21 +1,31 @@
+import CryptoKit
 import Foundation
 
 /// Wire protocol between the Apple TV app (server) and the iPhone/iPad
-/// companion (client). Each length-prefixed TCP frame carries one JSON-encoded
-/// `CompanionMessage`.
+/// companion (client). Each length-prefixed TCP frame carries one
+/// JSON-encoded `CompanionMessage`.
 ///
 /// Flow:
-/// 1. TV advertises `_spcompanion._tcp` over Bonjour.
-/// 2. Phone connects and sends `.hello`. A first-time phone includes the
-///    4-digit code shown on the TV; a previously paired phone includes the
-///    token the TV issued it.
-/// 3. TV answers `.welcome` (with a token to remember) or `.rejected`.
-/// 4. TV pushes `.nowPlaying` whenever playback changes; phone may send
-///    `.play`, `.stop`, `.setChatOverlay` remote commands.
+/// 1. The TV advertises `_spcompanion._tcp` over Bonjour, with its stable
+///    `tvID` in the TXT record.
+/// 2. On connect, the TV sends `.challenge` with a fresh nonce.
+/// 3. The phone answers `.hello`, either with:
+///    - the 4-digit code shown on the TV's pairing screen (first time), or
+///    - `proof = HMAC(token, client|tvNonce|deviceID|clientNonce)`, using the
+///      token the TV issued at pairing. The token itself never crosses the
+///      wire again after pairing.
+/// 4. The TV answers `.welcome`. For a code pairing it carries a new token.
+///    For a token login it carries `serverProof = HMAC(token,
+///    server|clientNonce|tvNonce)`, so the phone knows it is talking to the
+///    TV it paired with, not something squatting on its Bonjour name.
+/// 5. The TV pushes `.nowPlaying` whenever playback changes. The phone may
+///    send the `.play`, `.stop` and `.setChatOverlay` remote commands.
 ///
-/// Chat itself is not relayed: the phone opens its own connection to the
-/// Streamplace node named in `.nowPlaying`, so chat keeps flowing even if
-/// the TV link drops.
+/// Threat model: the channel is plain TCP on the local network. The token
+/// handed out at pairing grants only remote control of this TV, and the
+/// phone never sends its atproto credentials over this link or to a node URL
+/// the TV supplies. Chat is not relayed: the phone reads chat from the
+/// Streamplace node itself.
 public enum CompanionMessage: Codable, Equatable, Sendable {
     // phone → TV
     case hello(Hello)
@@ -25,38 +35,79 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
     case ping
 
     // TV → phone
+    case challenge(Challenge)
     case welcome(Welcome)
-    case rejected(reason: String)
+    case rejected(reason: RejectReason)
     case nowPlaying(NowPlaying?)
     case pong
+
+    public enum RejectReason: String, Codable, Equatable, Sendable {
+        case pairingRequired
+        case incorrectCode
+        case pairingClosed
+        case lockedOut
+        case notPaired
+        case unsupportedVersion
+
+        public var message: String {
+            switch self {
+            case .pairingRequired: "Enter the code shown on your TV."
+            case .incorrectCode: "That code didn't match. A new one is showing on your TV."
+            case .pairingClosed: "On your TV, open Streamplace and choose “Pair iPhone or iPad” to show a code."
+            case .lockedOut: "Too many wrong codes. Wait a minute, then try again."
+            case .notPaired: "This device isn't paired with the TV."
+            case .unsupportedVersion: "The TV and this device are running incompatible versions. Update both apps."
+            }
+        }
+    }
+
+    public struct Challenge: Codable, Equatable, Sendable {
+        public let protocolVersion: Int
+        public let tvID: String
+        public let tvName: String
+        public let nonce: String
+
+        public init(tvID: String, tvName: String, nonce: String) {
+            self.protocolVersion = CompanionProtocol.version
+            self.tvID = tvID
+            self.tvName = tvName
+            self.nonce = nonce
+        }
+    }
 
     public struct Hello: Codable, Equatable, Sendable {
         public let protocolVersion: Int
         public let deviceID: String
         public let deviceName: String
+        public let clientNonce: String
         public let pairingCode: String?
-        public let token: String?
+        public let proof: String?
 
-        public init(deviceID: String, deviceName: String, pairingCode: String?, token: String?) {
+        public init(deviceID: String, deviceName: String, clientNonce: String, pairingCode: String?, proof: String?) {
             self.protocolVersion = CompanionProtocol.version
             self.deviceID = deviceID
             self.deviceName = deviceName
+            self.clientNonce = clientNonce
             self.pairingCode = pairingCode
-            self.token = token
+            self.proof = proof
         }
     }
 
     public struct Welcome: Codable, Equatable, Sendable {
         public let tvID: String
         public let tvName: String
-        public let token: String
         public let nodeURL: URL
+        /// Present only when this connection paired with a code.
+        public let newToken: String?
+        /// Present only when this connection authenticated with a token.
+        public let serverProof: String?
 
-        public init(tvID: String, tvName: String, token: String, nodeURL: URL) {
+        public init(tvID: String, tvName: String, nodeURL: URL, newToken: String?, serverProof: String?) {
             self.tvID = tvID
             self.tvName = tvName
-            self.token = token
             self.nodeURL = nodeURL
+            self.newToken = newToken
+            self.serverProof = serverProof
         }
     }
 
@@ -84,20 +135,60 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
 }
 
 public enum CompanionProtocol {
-    public static let version = 1
+    public static let version = 2
     public static let bonjourType = "_spcompanion._tcp"
+    public static let txtTVIDKey = "tvid"
     public static let pairingCodeLength = 4
 
     /// Generates a numeric pairing code suitable for showing on a TV.
     public static func makePairingCode() -> String {
-        (0..<pairingCodeLength).map { _ in String(Int.random(in: 0...9)) }.joined()
+        var rng = SystemRandomNumberGenerator()
+        return (0..<pairingCodeLength).map { _ in String(Int.random(in: 0...9, using: &rng)) }.joined()
     }
 
-    /// Generates an opaque token for a paired device.
+    /// Generates 192 bits of randomness, base64url-encoded.
     public static func makeToken() -> String {
-        var bytes = [UInt8](repeating: 0, count: 24)
-        for i in bytes.indices { bytes[i] = UInt8.random(in: 0...255) }
-        return Data(bytes).base64EncodedString()
+        randomBase64URL(byteCount: 24)
+    }
+
+    public static func makeNonce() -> String {
+        randomBase64URL(byteCount: 16)
+    }
+
+    static func randomBase64URL(byteCount: Int) -> String {
+        let key = SymmetricKey(size: SymmetricKeySize(bitCount: byteCount * 8))
+        return key.withUnsafeBytes { Data($0) }.base64URLEncoded()
+    }
+
+    /// Proof the phone sends to show it holds the token.
+    public static func clientProof(token: String, tvNonce: String, deviceID: String, clientNonce: String) -> String {
+        mac(token, "client|\(tvNonce)|\(deviceID)|\(clientNonce)")
+    }
+
+    /// Proof the TV sends to show it holds the same token.
+    public static func serverProof(token: String, tvNonce: String, clientNonce: String) -> String {
+        mac(token, "server|\(clientNonce)|\(tvNonce)")
+    }
+
+    /// Constant-time comparison of two proofs.
+    public static func proofsMatch(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var diff: UInt8 = 0
+        for i in x.indices { diff |= x[i] ^ y[i] }
+        return diff == 0
+    }
+
+    private static func mac(_ token: String, _ message: String) -> String {
+        let key = SymmetricKey(data: Data(token.utf8))
+        let code = HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: key)
+        return Data(code).base64URLEncoded()
+    }
+}
+
+extension Data {
+    func base64URLEncoded() -> String {
+        base64EncodedString()
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")

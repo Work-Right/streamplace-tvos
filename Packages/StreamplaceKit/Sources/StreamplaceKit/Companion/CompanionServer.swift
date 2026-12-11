@@ -9,8 +9,8 @@ public protocol PairedDeviceStore: Sendable {
     func removeAll()
 }
 
-/// UserDefaults-backed store. Tokens are low-value (they only grant remote
-/// control over the local network) so Keychain is not required.
+/// UserDefaults-backed store. A token only grants remote control of this TV
+/// on the local network, so it doesn't need the Keychain.
 public struct UserDefaultsPairedDeviceStore: PairedDeviceStore, @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "place.stream.companion.paired"
@@ -34,9 +34,9 @@ public struct UserDefaultsPairedDeviceStore: PairedDeviceStore, @unchecked Senda
     }
 }
 
-/// TV-side companion server: advertises over Bonjour, authenticates phones via
-/// a pairing code or stored token, broadcasts now-playing, and surfaces remote
-/// commands.
+/// The TV side of the companion link. It advertises over Bonjour,
+/// authenticates phones by pairing code or token proof, broadcasts what's
+/// playing, and surfaces remote commands.
 @MainActor
 @Observable
 public final class CompanionServer {
@@ -52,9 +52,15 @@ public final class CompanionServer {
     }
 
     public private(set) var pairingCode: String = CompanionProtocol.makePairingCode()
+    /// Codes are accepted only while the TV is showing its pairing screen.
+    public private(set) var isPairingOpen = false
     public private(set) var connectedDevices: [ConnectedDevice] = []
     public private(set) var isAdvertising = false
     public private(set) var lastError: String?
+    /// While this is set and in the future, code-based pairing is refused.
+    public private(set) var pairingLockedUntil: Date?
+    /// Set when a code pairing succeeds, so the pairing screen can dismiss itself.
+    public private(set) var lastPairedDevice: ConnectedDevice?
 
     public var onCommand: ((Command) -> Void)?
 
@@ -63,9 +69,15 @@ public final class CompanionServer {
     private let store: PairedDeviceStore
     private var nodeURL: URL
     private var listener: NWListener?
-    private var pending: [ObjectIdentifier: CompanionConnection] = [:]
+    /// Connections that have been challenged but not yet authenticated,
+    /// along with the nonce each was challenged with.
+    private var pending: [ObjectIdentifier: (conn: CompanionConnection, nonce: String)] = [:]
     private var authed: [String: CompanionConnection] = [:]
     private var nowPlaying: CompanionMessage.NowPlaying?
+    private var failedPairingAttempts = 0
+
+    static let maxFailedAttempts = 5
+    static let lockoutSeconds: TimeInterval = 60
 
     public init(tvID: String, tvName: String, nodeURL: URL, store: PairedDeviceStore = UserDefaultsPairedDeviceStore()) {
         self.tvID = tvID
@@ -81,7 +93,8 @@ public final class CompanionServer {
         guard listener == nil else { return }
         do {
             let listener = try NWListener(using: CompanionConnection.parameters())
-            listener.service = NWListener.Service(name: tvName, type: CompanionProtocol.bonjourType)
+            let txt = NWTXTRecord([CompanionProtocol.txtTVIDKey: tvID])
+            listener.service = NWListener.Service(name: tvName, type: CompanionProtocol.bonjourType, domain: nil, txtRecord: txt)
             listener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor in self?.handleListenerState(state) }
             }
@@ -91,7 +104,7 @@ public final class CompanionServer {
             listener.start(queue: .main)
             self.listener = listener
         } catch {
-            lastError = "Couldn't start companion listener: \(error.localizedDescription)"
+            lastError = "Couldn't start the companion listener: \(error.localizedDescription)"
         }
     }
 
@@ -99,14 +112,23 @@ public final class CompanionServer {
         listener?.cancel()
         listener = nil
         isAdvertising = false
-        for c in pending.values { c.cancel() }
+        for p in pending.values { p.conn.cancel() }
         for c in authed.values { c.cancel() }
         pending.removeAll()
         authed.removeAll()
         connectedDevices.removeAll()
     }
 
-    public func regeneratePairingCode() {
+    /// Call when the TV shows its pairing screen. Shows a fresh code.
+    public func openPairing() {
+        pairingCode = CompanionProtocol.makePairingCode()
+        lastPairedDevice = nil
+        isPairingOpen = true
+    }
+
+    /// Call when the pairing screen goes away.
+    public func closePairing() {
+        isPairingOpen = false
         pairingCode = CompanionProtocol.makePairingCode()
     }
 
@@ -126,6 +148,8 @@ public final class CompanionServer {
         for c in authed.values { c.send(.nowPlaying(nowPlaying)) }
     }
 
+    // MARK: Listener / connections
+
     private func handleListenerState(_ state: NWListener.State) {
         switch state {
         case .ready:
@@ -133,7 +157,7 @@ public final class CompanionServer {
             lastError = nil
         case .failed(let error):
             isAdvertising = false
-            lastError = "Companion listener failed: \(error.localizedDescription)"
+            lastError = "The companion listener stopped: \(error.localizedDescription)"
             listener?.cancel()
             listener = nil
         case .cancelled:
@@ -145,8 +169,7 @@ public final class CompanionServer {
 
     private func accept(_ nw: NWConnection) {
         let conn = CompanionConnection(connection: nw, queue: .main)
-        let key = ObjectIdentifier(conn)
-        pending[key] = conn
+        pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce())
         conn.start { [weak self, weak conn] event in
             Task { @MainActor in
                 guard let self, let conn else { return }
@@ -158,7 +181,9 @@ public final class CompanionServer {
     private func handle(_ event: CompanionConnection.Event, from conn: CompanionConnection) {
         switch event {
         case .ready:
-            break
+            if let nonce = pending[ObjectIdentifier(conn)]?.nonce {
+                conn.send(.challenge(.init(tvID: tvID, tvName: tvName, nonce: nonce)))
+            }
         case .closed:
             pending.removeValue(forKey: ObjectIdentifier(conn))
             if let id = authed.first(where: { $0.value === conn })?.key {
@@ -171,49 +196,84 @@ public final class CompanionServer {
     }
 
     private func handle(_ msg: CompanionMessage, from conn: CompanionConnection) {
-        let deviceID = authed.first(where: { $0.value === conn })?.key
+        let isAuthed = authed.values.contains { $0 === conn }
         switch msg {
         case .hello(let hello):
             authenticate(hello, conn: conn)
         case .ping:
             conn.send(.pong)
         case .play(let streamer):
-            guard deviceID != nil else { return conn.send(.rejected(reason: "Not paired")) }
+            guard isAuthed else { return conn.sendThenClose(.rejected(reason: .notPaired)) }
             onCommand?(.play(streamer))
         case .stop:
-            guard deviceID != nil else { return conn.send(.rejected(reason: "Not paired")) }
+            guard isAuthed else { return conn.sendThenClose(.rejected(reason: .notPaired)) }
             onCommand?(.stop)
         case .setChatOverlay(let visible):
-            guard deviceID != nil else { return conn.send(.rejected(reason: "Not paired")) }
+            guard isAuthed else { return conn.sendThenClose(.rejected(reason: .notPaired)) }
             onCommand?(.setChatOverlay(visible))
-        case .welcome, .rejected, .nowPlaying, .pong:
-            break // server never receives these
+        case .challenge, .welcome, .rejected, .nowPlaying, .pong:
+            break // only the TV sends these
         }
     }
 
     private func authenticate(_ hello: CompanionMessage.Hello, conn: CompanionConnection) {
+        guard let tvNonce = pending.removeValue(forKey: ObjectIdentifier(conn))?.nonce else {
+            return // already authenticated, or a repeat hello; ignore
+        }
         guard hello.protocolVersion == CompanionProtocol.version else {
-            conn.send(.rejected(reason: "Unsupported protocol version \(hello.protocolVersion). Update the app."))
-            return
+            return conn.sendThenClose(.rejected(reason: .unsupportedVersion))
         }
-        let known = store.token(for: hello.deviceID)
-        let tokenOK = known != nil && hello.token == known
-        let codeOK = hello.pairingCode == pairingCode
-        guard tokenOK || codeOK else {
-            conn.send(.rejected(reason: hello.pairingCode == nil ? "Pairing required" : "Incorrect code"))
-            return
-        }
-        let token = known ?? CompanionProtocol.makeToken()
-        if known == nil { store.save(token: token, for: hello.deviceID, name: hello.deviceName) }
-        if codeOK { regeneratePairingCode() } // single-use code
 
+        // Token proof: a returning device.
+        if let proof = hello.proof {
+            guard let token = store.token(for: hello.deviceID) else {
+                return conn.sendThenClose(.rejected(reason: .pairingRequired))
+            }
+            let expected = CompanionProtocol.clientProof(token: token, tvNonce: tvNonce, deviceID: hello.deviceID, clientNonce: hello.clientNonce)
+            guard CompanionProtocol.proofsMatch(proof, expected) else {
+                return conn.sendThenClose(.rejected(reason: .pairingRequired))
+            }
+            let serverProof = CompanionProtocol.serverProof(token: token, tvNonce: tvNonce, clientNonce: hello.clientNonce)
+            admit(hello, conn: conn, welcome: .init(tvID: tvID, tvName: tvName, nodeURL: nodeURL, newToken: nil, serverProof: serverProof))
+            return
+        }
+
+        // Code pairing: a new device.
+        guard let code = hello.pairingCode else {
+            return conn.sendThenClose(.rejected(reason: .pairingRequired))
+        }
+        if let until = pairingLockedUntil, Date() < until {
+            return conn.sendThenClose(.rejected(reason: .lockedOut))
+        }
+        guard isPairingOpen else {
+            return conn.sendThenClose(.rejected(reason: .pairingClosed))
+        }
+        guard CompanionProtocol.proofsMatch(code, pairingCode) else {
+            // Every wrong guess burns the code, so guesses can't pile up
+            // against one value. Repeated failures lock pairing for a while.
+            failedPairingAttempts += 1
+            pairingCode = CompanionProtocol.makePairingCode()
+            if failedPairingAttempts >= Self.maxFailedAttempts {
+                failedPairingAttempts = 0
+                pairingLockedUntil = Date().addingTimeInterval(Self.lockoutSeconds)
+            }
+            return conn.sendThenClose(.rejected(reason: .incorrectCode))
+        }
+        failedPairingAttempts = 0
+        let token = CompanionProtocol.makeToken()
+        store.save(token: token, for: hello.deviceID, name: hello.deviceName)
+        lastPairedDevice = ConnectedDevice(id: hello.deviceID, name: hello.deviceName)
+        isPairingOpen = false
+        pairingCode = CompanionProtocol.makePairingCode()
+        admit(hello, conn: conn, welcome: .init(tvID: tvID, tvName: tvName, nodeURL: nodeURL, newToken: token, serverProof: nil))
+    }
+
+    private func admit(_ hello: CompanionMessage.Hello, conn: CompanionConnection, welcome: CompanionMessage.Welcome) {
         if let previous = authed[hello.deviceID], previous !== conn { previous.cancel() }
-        pending.removeValue(forKey: ObjectIdentifier(conn))
         authed[hello.deviceID] = conn
         connectedDevices.removeAll { $0.id == hello.deviceID }
         connectedDevices.append(ConnectedDevice(id: hello.deviceID, name: hello.deviceName))
-
-        conn.send(.welcome(.init(tvID: tvID, tvName: tvName, token: token, nodeURL: nodeURL)))
+        conn.send(.welcome(welcome))
         conn.send(.nowPlaying(nowPlaying))
     }
 }
