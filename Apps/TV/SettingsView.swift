@@ -7,6 +7,10 @@ struct SettingsView: View {
     @State private var customURL = ""
     @State private var customError: String?
     @State private var confirmForget = false
+    @State private var customName = ""
+
+    /// One-click names, since typing on a TV remote is slow.
+    private static let roomNames = ["Living Room", "Family Room", "Bedroom", "Guest Room", "Kids' Room", "Office", "Den", "Basement"]
 
     var body: some View {
         NavigationStack {
@@ -37,6 +41,32 @@ struct SettingsView: View {
                     Text("Streamplace Server")
                 } footer: {
                     Text("Currently using \(model.nodeURL.absoluteString). Paired phones switch automatically.")
+                }
+
+                Section {
+                    ForEach(Self.roomNames, id: \.self) { room in
+                        Button {
+                            model.setTVName(room)
+                        } label: {
+                            HStack {
+                                Text(room)
+                                Spacer()
+                                if model.companion.tvName == room { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                    TextField("Another name", text: $customName)
+                        .autocorrectionDisabled()
+                        .onSubmit {
+                            if model.setTVName(customName) { customName = "" }
+                        }
+                    if model.hasCustomTVName {
+                        Button("Use Default Name") { model.resetTVName() }
+                    }
+                } header: {
+                    Text("TV Name")
+                } footer: {
+                    Text("Phones see this TV as “\(model.companion.tvName)”. Paired phones stay paired when you rename it.")
                 }
 
                 Section("Paired Devices") {

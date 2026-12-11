@@ -362,6 +362,17 @@
       "created_at": "2026-12-10T21:41:38.279912-08:00",
       "updated_at": "2026-12-10T21:41:38.279912-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"27bd5e1\",\"confidence\":90}"
+    },
+    {
+      "id": 34,
+      "change_id": "5ec9b104-5c43-4211-a74a-ffd156141109",
+      "node_type": "outcome",
+      "title": "Device sign-in + chat send verified by Bryan; chat scroll/pill fixed via onScrollGeometryChange",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T21:46:04.603366-08:00",
+      "updated_at": "2026-12-10T21:46:04.603366-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"5366517\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -749,6 +760,17 @@
       "weight": 1.0,
       "rationale": "Security follow-up",
       "created_at": "2026-12-10T21:41:38.287753-08:00"
+    },
+    {
+      "id": 36,
+      "from_node_id": 1,
+      "to_node_id": 34,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "5ec9b104-5c43-4211-a74a-ffd156141109",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Hardware verification",
+      "created_at": "2026-12-10T21:46:04.611848-08:00"
     }
   ]
 }

@@ -340,3 +340,22 @@ final class ConnHolder: @unchecked Sendable {
         }
     }
 }
+
+@Suite struct CompanionNameTests {
+    @Test func sanitizesNames() {
+        #expect(CompanionServer.sanitizedName("  Guest Room \n") == "Guest Room")
+        #expect(CompanionServer.sanitizedName("Living\nRoom") == "Living Room")
+        #expect(CompanionServer.sanitizedName("   ") == nil)
+        let long = String(repeating: "é", count: 40) // 80 bytes
+        let cut = CompanionServer.sanitizedName(long)
+        #expect(cut != nil && cut!.utf8.count <= CompanionServer.maxNameBytes)
+    }
+
+    @MainActor @Test func renameUpdatesAdvertisedName() async throws {
+        let server = CompanionServer(tvID: "tv-rename", tvName: "Apple TV", nodeURL: URL(string: "https://stream.place")!, store: MemoryPairedDeviceStore())
+        #expect(server.rename("Guest Room"))
+        #expect(server.tvName == "Guest Room")
+        #expect(!server.rename("  "))
+        #expect(server.tvName == "Guest Room")
+    }
+}

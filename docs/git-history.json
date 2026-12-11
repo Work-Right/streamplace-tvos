@@ -1,5 +1,13 @@
 [
   {
+    "hash": "5366517b8288cfaf00ebc2e95797e2db25dad38c",
+    "short_hash": "5366517",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:45:21-08:00",
+    "message": "fix(companion): chat 'New messages' pill showed at the bottom and hid the last line\n\nThe at-bottom check relied on a sentinel row's onAppear/onDisappear inside a\nLazyVStack, which misreported on device, so the pill sat over the newest\nmessage. Track the real position with onScrollGeometryChange (visibleRect,\nshort chats count as bottom), count unseen messages while scrolled up\n(\"3 new messages\" / \"Jump to latest\"), and settle on the true bottom after\nthe history burst lays out.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 3
+  },
+  {
     "hash": "27bd5e1d2df5a4250a6ca9ae33e91ee0ae3df481",
     "short_hash": "27bd5e1",
     "author": "Bryan Guffey",

@@ -154,9 +154,33 @@ final class TVAppModel {
         return id
     }
 
+    private static let tvNameKey = "place.stream.tvName"
+
+    /// The name phones see: the one chosen in Settings, else the device name.
+    /// (Without Apple's user-assigned-device-name entitlement, tvOS reports the
+    /// generic "Apple TV", which is why a room name is worth setting.)
     private static func tvName() -> String {
+        if let saved = UserDefaults.standard.string(forKey: tvNameKey),
+           let name = CompanionServer.sanitizedName(saved) { return name }
         let name = UIDevice.current.name
         return name.isEmpty ? "Apple TV" : name
+    }
+
+    /// Whether the user picked a name (vs. the device default).
+    var hasCustomTVName: Bool { UserDefaults.standard.string(forKey: Self.tvNameKey) != nil }
+
+    /// Renames this TV for phones. Returns false for an empty name.
+    @discardableResult
+    func setTVName(_ raw: String) -> Bool {
+        guard let name = CompanionServer.sanitizedName(raw), companion.rename(name) else { return false }
+        UserDefaults.standard.set(name, forKey: Self.tvNameKey)
+        publishNowPlaying()
+        return true
+    }
+
+    func resetTVName() {
+        UserDefaults.standard.removeObject(forKey: Self.tvNameKey)
+        companion.rename(Self.tvName())
     }
 }
 

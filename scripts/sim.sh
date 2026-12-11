@@ -138,7 +138,7 @@ node_args=()
 device_run() { # udid app-path bundle-id [launch args…]
   local id=$1 app=$2 bundle=$3; shift 3
   run xcrun devicectl device install app --device "$id" "$app"
-  run xcrun devicectl device process launch --device "$id" --terminate-existing "$bundle" "$@"
+  run xcrun devicectl device process launch --device "$id" --terminate-existing "$bundle" -- "$@"
 }
 
 if (( device )); then
