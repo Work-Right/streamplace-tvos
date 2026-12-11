@@ -71,6 +71,11 @@ public final class CompanionServer {
     private let store: PairedDeviceStore
     private var nodeURL: URL
     private var listener: NWListener?
+    /// Restarts after the listener fails. tvOS reclaims sockets while the app
+    /// is suspended, so on resume the listener reports a defunct connection.
+    private var listenerRestarts = 0
+    private var listenerRestartTask: Task<Void, Never>?
+    static let maxListenerRestarts = 6
     /// Connections that have been challenged but not yet authenticated,
     /// along with the nonce each was challenged with.
     private var pending: [ObjectIdentifier: (conn: CompanionConnection, nonce: String, opened: ContinuousClock.Instant, hostGroup: String)] = [:]
@@ -163,6 +168,9 @@ public final class CompanionServer {
     }
 
     public func stop() {
+        listenerRestartTask?.cancel()
+        listenerRestartTask = nil
+        listenerRestarts = 0
         listener?.cancel()
         listener = nil
         isAdvertising = false
@@ -214,11 +222,25 @@ public final class CompanionServer {
         case .ready:
             isAdvertising = true
             lastError = nil
+            listenerRestarts = 0
         case .failed(let error):
             isAdvertising = false
-            lastError = "The companion listener stopped: \(error.localizedDescription)"
             listener?.cancel()
             listener = nil
+            // Usually the socket went defunct while the app was suspended: start a
+            // fresh listener (with backoff) and only surface the error if that keeps failing.
+            guard listenerRestarts < Self.maxListenerRestarts else {
+                lastError = "The companion listener stopped: \(error.localizedDescription)"
+                return
+            }
+            let delay = listenerRestarts == 0 ? 0.5 : min(30.0, Double(1 << listenerRestarts))
+            listenerRestarts += 1
+            listenerRestartTask?.cancel()
+            listenerRestartTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, !Task.isCancelled, self.listener == nil else { return }
+                self.start()
+            }
         case .cancelled:
             isAdvertising = false
         default:

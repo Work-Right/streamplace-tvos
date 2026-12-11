@@ -22,6 +22,11 @@ settings:
 packages:
   StreamplaceKit:
     path: Packages/StreamplaceKit
+  # Google's WebRTC as a prebuilt XCFramework, for low-latency playback in
+  # the iOS app (ADR 0004). The TV app and StreamplaceKit don't use it.
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    exactVersion: 158.0.0
 
 targets:
   StreamplaceTV:
@@ -65,11 +70,14 @@ targets:
       - path: Apps/Shared
     dependencies:
       - package: StreamplaceKit
+      - package: WebRTC
     info:
       path: Apps/Companion/Info.plist
       properties:
-        CFBundleDisplayName: Streamplace Remote
+        CFBundleDisplayName: Streamplace
         UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -79,7 +87,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSLocalNetworkUsageDescription: Streamplace Remote finds your Apple TV on the local network so you can chat while you watch.
+        NSLocalNetworkUsageDescription: Streamplace finds your Apple TV on the local network so you can send streams to it and chat while you watch.
         NSBonjourServices:
           - _spcompanion._tcp
         SPDefaultNodeURL: $(SP_DEFAULT_NODE_URL)

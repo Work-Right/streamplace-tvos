@@ -1,5 +1,61 @@
 [
   {
+    "hash": "00bb9043ce52cae2bcf7e4522639baf11ea0a665",
+    "short_hash": "00bb904",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:40:55-08:00",
+    "message": "fix(ios): address PR-Agent review on the viewer\n\n- unfollow refuses follow URIs from another repo, like unlike does.\n- Follow is hidden until the streamer resolves to a DID, so a\n  handle-only deep link never writes a follow with a handle subject.\n- Ban confirmation says a ban is a Bluesky block from the\n  streamer's account.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "afeda14be94ba1e593b5c11ed167aebea19dea6b",
+    "short_hash": "afeda14",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:24:57-08:00",
+    "message": "fix(ios): address /code-review findings on the viewer\n\n- WebRTC: each connection attempt owns its own peer and observer; a\n  cancelled run returns without counting a failure or closing the new\n  session. A brief `.disconnected` gets a 4 s grace before reconnecting.\n- Chat colour: read place.stream.chat.profile from the user's PDS\n  (resolved via PLC / did:web). The node proxy turns a missing record\n  into a 500, so colour could never be set; now only an explicit\n  RecordNotFound counts as missing, and nothing is overwritten after an\n  ambiguous read.\n- Follows: a follow changed in-app this session isn't overwritten by\n  stale index data, and toggles don't overlap.\n- Likes: page getLikes to find the viewer's like, reload on sign-in,\n  and re-check before liking when the state is unknown.\n- Videos grid: drop pages from a previous node/repo, ignore cancelled\n  requests, reset the loading guard on reload.\n- Moderation permissions follow the listRecords cursor.\n- Chat: show Connecting/Reconnecting; hide blocked users in the pinned\n  message and reply context.\n- PlaybackController.stop() removes its observers and clears the\n  previous problem.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "6589caaf59870f5431d405398031fb134742d35c",
+    "short_hash": "6589caa",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:15:31-08:00",
+    "message": "feat(ios): low-latency WebRTC playback with HLS fallback (ADR 0004)\n\nLive streams now play over WebRTC by default, like upstream: a recvonly\noffer (1 video + 1 audio), ICE gathered (≤1 s, no trickle), AV1 stripped\nand Opus stereo forced, POSTed to place.stream.playback.whep. Offline\nstreamers retry every 5 s. HLS is used when the viewer turns Low Latency\noff (it keeps PiP), when segments carry B-frames, or after two WebRTC\nfailures. Playback-only audio session, so no microphone prompt.\n\n- StreamplaceKit: whepAnswer/whepURL, SDP.removingCodec/forcingOpusStereo,\n  ChatEvent.segment(hasBFrames:), ChatState renditions + segmentHasBFrames.\n  Still no third-party dependencies.\n- iOS target: stasel/WebRTC 158.0.0 (exact).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 13
+  },
+  {
+    "hash": "de24b4af519227036685d8604161348d2aa6acfc",
+    "short_hash": "de24b4a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:11:26-08:00",
+    "message": "feat(ios): chat safety and moderation, chat name colour\n\n- Message menu for other people's messages: Report… (reason + details,\n  com.atproto.moderation.createReport) and Block (app.bsky.graph.block;\n  their messages hide immediately).\n- Streamers and delegated moderators get Pin / Hide / Ban. Permissions come\n  from the streamer's place.stream.moderation.permission records (expired\n  grants ignored); owners write records directly, mods call the node's\n  place.stream.moderation.create{Pin,Gate,Block} procedures, as upstream.\n- Account tab: chat name colour from upstream's 19-colour palette, written\n  to place.stream.chat.profile/self while keeping its other fields. New\n  accounts get a random palette colour, matching upstream.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "eaee849f8d87e7b87cc9a4565614f40c6c9a15d4",
+    "short_hash": "eaee849",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:08:16-08:00",
+    "message": "feat(ios): videos (VOD) with likes, and past streams on offline pages\n\n- Live tab gets a Live / Videos switch. Videos come from\n  place.stream.media.getVideoList with cursor paging; thumbnails via the\n  Bluesky image CDN (DID and CID checked against their alphabets first).\n- Video page: seekable player with PiP, details, follow, and like/unlike\n  (place.stream.like). getLikes has no viewer flag, so the viewer's own\n  like is found in the first 100. Unlike only deletes the viewer's own\n  place.stream.like records.\n- Offline streamer pages list their recent videos.\n- Tests: a per-host URL protocol mock so parallel suites don't race.\n\nKnown: in the iOS Simulator, AVPlayer gives up on the VOD init segment\nfrom cdn.streamplace.com (\"No response for map in 1s\", the playlists use\na 1 s target duration) before the connection opens. The same playlist\nplays with AVFoundation on macOS; needs checking on a device.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "8891e4daec8859bcb60324532ff925bfc2725d1f",
+    "short_hash": "8891e4d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:02:02-08:00",
+    "message": "feat(ios): search, follow, and offline streamer pages\n\n- Search tab: handle typeahead via place.stream.live.searchActorsTypeahead\n  (300 ms debounce), avatars from the Bluesky AppView, live badges; lists\n  who's live when the query is empty.\n- Follow/Following on the stream page: state from\n  place.stream.graph.getFollowingUser, writes app.bsky.graph.follow\n  records through the signed-in session. Unfollow refuses any URI that\n  isn't a follow record.\n- Offline/ended streamers show an Offline badge and the node's\n  recommendations. PlaybackController publishes isPlaying.\n- docs/upstream-protocol.md records what the upstream RN app calls.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "a37c740bb0e32055f2e5cfd3698a212ae277f4cd",
+    "short_hash": "a37c740",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T22:57:19-08:00",
+    "message": "feat(ios): viewer app shell with stream page, tabs and PiP\n\nThe companion becomes a viewer: Live / Apple TV / Account tabs, a stream\npage with video and chat (stacked on iPhone and iPad portrait, side by\nside on wide screens, video-only in iPhone landscape), Picture in Picture\nand background audio. When the paired TV plays the stream, the page is\nchat-only unless the viewer chooses to watch here too.\n\n- PlaybackController moves to Apps/Shared for both apps.\n- Chat rooms are owned per stream page, not by the model, since the Live\n  and TV tabs can each have one open.\n- Display name is now Streamplace.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 15
+  },
+  {
     "hash": "e00c6b8ad70634ec3ecce4b31327ad506b14ad56",
     "short_hash": "e00c6b8",
     "author": "Bryan Guffey",

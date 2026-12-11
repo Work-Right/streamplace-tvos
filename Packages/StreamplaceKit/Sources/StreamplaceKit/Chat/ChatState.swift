@@ -14,6 +14,10 @@ public struct ChatState: Sendable, Equatable {
     public private(set) var lastError: String?
     public private(set) var blockedDIDs: Set<String> = []
     public private(set) var hiddenURIs: Set<String> = []
+    /// Rendition names the node offers (always includes "source" and "audio" when live).
+    public private(set) var renditions: [String] = []
+    /// True when the latest segment uses B-frames, which WebRTC can't play.
+    public private(set) var segmentHasBFrames = false
 
     public init() {}
 
@@ -44,8 +48,10 @@ public struct ChatState: Sendable, Equatable {
             if pinned?.uri == uri { pinned = nil }
         case .error(_, let message):
             lastError = message
-        case .renditions:
-            break
+        case .renditions(let names):
+            renditions = names
+        case .segment(let hasBFrames):
+            segmentHasBFrames = hasBFrames
         }
     }
 

@@ -23,15 +23,19 @@ public enum StreamplaceError: Error, LocalizedError, Equatable {
 /// URLs, thumbnails, and public profile lookups.
 public struct StreamplaceAPI: Sendable {
     public let nodeURL: URL
-    private let session: URLSession
-    private let appView: URL
+    let session: URLSession
+    let appView: URL
+    /// Where `did:plc` documents are resolved (to find a user's PDS).
+    let plcDirectory: URL
 
     public static let defaultNodeURL = URL(string: "https://stream.place")!
 
-    public init(nodeURL: URL, session: URLSession = .shared, appView: URL = URL(string: "https://public.api.bsky.app")!) {
+    public init(nodeURL: URL, session: URLSession = .shared, appView: URL = URL(string: "https://public.api.bsky.app")!,
+                plcDirectory: URL = URL(string: "https://plc.directory")!) {
         self.nodeURL = nodeURL
         self.session = session
         self.appView = appView
+        self.plcDirectory = plcDirectory
     }
 
     /// Normalises user input like `stream.place` or `http://192.168.1.5:38080/`.

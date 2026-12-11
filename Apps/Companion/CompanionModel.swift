@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import StreamplaceKit
 import UIKit
 
@@ -18,14 +19,6 @@ final class CompanionModel {
     private(set) var authClient: AuthenticatedClient?
     private(set) var me: Author?
     private let sessionStore = KeychainSessionStore(service: "\(CompanionModel.appScheme).session")
-
-    // Chat
-    /// The streamer whose chat is open. It follows the TV, or a stream picked on the phone.
-    private(set) var chatTarget: ProfileRef?
-    private(set) var chatRoom: ChatRoom?
-    private(set) var chatNodeURL: URL?
-    /// When set, the phone stays on this chat even if the TV changes channel.
-    var followTV = true
 
     // Browsing
     private(set) var streams: [LivestreamView] = []
@@ -53,16 +46,9 @@ final class CompanionModel {
         companion.stopBrowsing()
     }
 
-    // MARK: TV following
-
-    /// Called when the TV's now-playing changes.
-    func tvNowPlayingChanged() {
-        guard followTV, let np = companion.nowPlaying else { return }
-        openChat(np.streamer, nodeURL: np.nodeURL)
-    }
+    // MARK: TV remote
 
     func playOnTV(_ streamer: ProfileRef) {
-        followTV = true
         companion.send(.play(streamer: streamer))
     }
 
@@ -76,29 +62,25 @@ final class CompanionModel {
 
     // MARK: Chat
 
-    func openChat(_ streamer: ProfileRef, nodeURL: URL? = nil) {
-        // A TV-supplied node gets the same validation as one the user types.
+    /// A chat room for a streamer. A TV-supplied node gets the same validation
+    /// as one the user types; anything else uses the browsing node.
+    func makeChatRoom(for streamer: ProfileRef, nodeURL: URL? = nil) -> ChatRoom {
         let node = nodeURL.flatMap { try? StreamplaceAPI.normalizeNodeURL($0.absoluteString) } ?? self.nodeURL
-        if chatTarget?.did == streamer.did, chatNodeURL == node, chatRoom != nil { return }
-        chatRoom?.stop()
-        let room = ChatRoom(streamer: streamer.did, api: StreamplaceAPI(nodeURL: node))
-        room.start()
-        chatRoom = room
-        chatTarget = streamer
-        chatNodeURL = node
+        return ChatRoom(streamer: streamer.did, api: StreamplaceAPI(nodeURL: node))
     }
 
-    func closeChat() {
-        chatRoom?.stop()
-        chatRoom = nil
-        chatTarget = nil
-        chatNodeURL = nil
+    /// The node to use for a streamer: the TV's if it's playing them, else ours.
+    func nodeURL(for streamer: ProfileRef) -> URL {
+        if let np = companion.nowPlaying, np.streamer.did == streamer.did,
+           let url = try? StreamplaceAPI.normalizeNodeURL(np.nodeURL.absoluteString) {
+            return url
+        }
+        return nodeURL
     }
 
     /// Sends a chat message as the signed-in user, showing it immediately.
-    func send(_ text: String, replyTo: ChatMessage?) async throws {
+    func send(_ text: String, replyTo: ChatMessage?, in room: ChatRoom, to target: ProfileRef) async throws {
         guard let authClient, let me else { throw OAuthError.notSignedIn }
-        guard let room = chatRoom, let target = chatTarget else { return }
         // A handle-only target (from a deep link) must be resolved to a DID for the record:
         // a handle in `streamer` would be accepted by the PDS but never reach this chat.
         var streamerDID = target.did.hasPrefix("did:") ? target.did : room.state.streamer?.did
@@ -116,20 +98,118 @@ final class CompanionModel {
         try await authClient.deleteRecord(collection: "place.stream.chat.message", rkey: String(rkey))
     }
 
+    // MARK: Chat profile
+
+    /// The signed-in user's chat name colour, once loaded.
+    private(set) var chatColor: RGB?
+
+    /// Loads the chat profile; like upstream, gives a new account a random
+    /// colour from the palette so their name isn't plain in chat.
+    func loadChatProfile() async {
+        guard let authClient else { return }
+        do {
+            if let record = try await api.chatProfileRecord(did: authClient.did) {
+                chatColor = RGB(record: record)
+            } else if let color = RGB.chatPalette.randomElement() {
+                try await authClient.setChatColor(color, existing: nil)
+                chatColor = color
+            }
+        } catch {
+            Logger(subsystem: "place.stream.companion", category: "account").error("Chat profile load failed: \(error.localizedDescription)")
+        }
+    }
+
+    func setChatColor(_ color: RGB) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        // Re-read so other fields (badges, labels) set elsewhere since load are kept.
+        let existing = try await api.chatProfileRecord(did: authClient.did)
+        try await authClient.setChatColor(color, existing: existing)
+        chatColor = color
+    }
+
+    // MARK: Safety
+
+    /// Accounts the viewer blocked this session; their messages are hidden
+    /// right away (the node only filters blocks made by the streamer).
+    private(set) var blockedLocally: Set<String> = []
+
+    func block(_ did: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        try await authClient.block(did)
+        blockedLocally.insert(did)
+    }
+
+    func report(_ message: ChatMessage, reason: ReportReason, details: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        try await authClient.report(StrongRef(uri: message.uri, cid: message.cid), reason: reason, details: details)
+    }
+
+    func chatPermissions(streamer: String) async -> ChatPermissions {
+        guard let me = authClient?.did, streamer.hasPrefix("did:") else { return ChatPermissions() }
+        return (try? await api.chatPermissions(viewer: me, streamer: streamer)) ?? ChatPermissions()
+    }
+
+    // MARK: Follows
+
+    /// The viewer's follow record per streamer DID, once looked up. A key
+    /// with a nil value means "checked: not following".
+    private(set) var follows: [String: StrongRef?] = [:]
+    /// Follows changed from this app this session. The public index lags
+    /// behind, so a fresh read must not overwrite what we know we just did.
+    private var followsChangedLocally: Set<String> = []
+    private var followsInFlight: Set<String> = []
+
+    /// Looks up whether the signed-in viewer follows `did` (public endpoint).
+    func loadFollow(_ did: String) async {
+        guard let me = authClient?.did, me != did else { return }
+        // On a network error the state stays unknown and the button stays hidden.
+        // (`try?` would flatten "not following" and "failed" into the same nil.)
+        guard !followsChangedLocally.contains(did), !followsInFlight.contains(did) else { return }
+        do {
+            let ref = try await api.followRecord(viewer: me, subject: did)
+            guard authClient?.did == me, !followsChangedLocally.contains(did), !followsInFlight.contains(did) else { return }
+            follows[did] = .some(ref)
+        } catch {}
+    }
+
+    func isFollowing(_ did: String) -> Bool? {
+        guard let entry = follows[did] else { return nil }
+        return entry != nil
+    }
+
+    func toggleFollow(_ did: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        guard !followsInFlight.contains(did) else { return }
+        followsInFlight.insert(did)
+        defer { followsInFlight.remove(did) }
+        if let existing = follows[did] ?? nil {
+            follows[did] = .some(nil)
+            do { try await authClient.unfollow(existing) } catch { follows[did] = .some(existing); throw error }
+        } else {
+            let ref = try await authClient.follow(did)
+            follows[did] = .some(ref)
+        }
+        followsChangedLocally.insert(did)
+    }
+
     // MARK: Browsing
 
     func refreshStreams() async {
         do {
             streams = try await api.liveUsers(limit: 60)
             browseError = nil
-            let missing = streams.map(\.author.did).filter { avatars[$0] == nil }
-            if !missing.isEmpty, let profiles = try? await api.profiles(dids: missing) {
-                avatars.merge(profiles) { _, new in new }
-            }
+            await loadAvatars(streams.map(\.author.did))
         } catch is CancellationError {
         } catch {
             browseError = error.localizedDescription
         }
+    }
+
+    /// Fetches Bluesky profiles (avatars, names) for any DIDs not yet cached.
+    func loadAvatars(_ dids: [String]) async {
+        let missing = Array(Set(dids.filter { avatars[$0] == nil }))
+        guard !missing.isEmpty, let profiles = try? await api.profiles(dids: missing) else { return }
+        avatars.merge(profiles) { _, new in new }
     }
 
     /// Uses the TV's node once connected, so browsing matches what the TV can play.
@@ -172,6 +252,10 @@ final class CompanionModel {
         sessionStore.clear()
         authClient = nil
         me = nil
+        follows = [:]
+        followsChangedLocally = []
+        blockedLocally = []
+        chatColor = nil
     }
 
     private func restoreSession() {
@@ -187,6 +271,7 @@ final class CompanionModel {
         } else {
             me = Author(did: did, handle: fallbackHandle ?? did)
         }
+        await loadChatProfile()
     }
 
     // MARK: Identity

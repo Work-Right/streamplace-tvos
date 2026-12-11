@@ -22,8 +22,9 @@ func message(_ uri: String, did: String = "did:plc:u", text: String = "x", at: S
 struct ChatTests {
     @Test func decodesBurst() throws {
         let events = try burstEvents()
-        // segment + problems are ignored; everything else decodes.
-        #expect(events.count == 8)
+        // problems are ignored; everything else (including the segment) decodes.
+        #expect(events.count == 9)
+        #expect(events.contains(.segment(hasBFrames: false)))
         var state = ChatState()
         state.apply(events)
 

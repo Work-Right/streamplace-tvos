@@ -76,15 +76,62 @@ struct SignInView: View {
     }
 }
 
-struct CompanionSettingsView: View {
+/// The signed-in account, the Streamplace server, and the paired TV.
+struct AccountTab: View {
     @Environment(CompanionModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @AppStorage("place.stream.lowLatency") private var lowLatency = true
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    @State private var showSignIn = false
     @State private var custom = ""
     @State private var customError: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    if let me = model.me {
+                        HStack(spacing: 14) {
+                            AvatarView(url: me.avatar, name: me.name, size: 56)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(me.name).font(.headline)
+                                Text("@\(me.handle)").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Not signed in").font(.headline)
+                            Text("Sign in with your Bluesky or other atproto account to chat.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                        Button { showSignIn = true } label: {
+                            Label("Sign In", systemImage: "person.crop.circle.badge.plus")
+                        }
+                    }
+                }
+
+                if let me = model.me {
+                    ChatColorSection(handle: me.handle)
+                }
+
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
+                Section {
+                    Toggle("Low-Latency Playback", isOn: $lowLatency)
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text("Low latency uses WebRTC, about a second behind live. Turn it off for HLS, which supports Picture in Picture. Some streams always use HLS.")
+                }
+
                 Section {
                     ForEach(NodeSettings.presets, id: \.url) { preset in
                         Button {
@@ -115,31 +162,68 @@ struct CompanionSettingsView: View {
                 } header: {
                     Text("Streamplace Server")
                 } footer: {
-                    Text("When you're connected to an Apple TV, the app uses the TV's server automatically.")
-                }
-
-                Section("Account") {
-                    if let me = model.me {
-                        LabeledContent("Signed in as", value: "@\(me.handle)")
-                        Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
-                    } else {
-                        Text("Not signed in").foregroundStyle(.secondary)
-                    }
-                }
-
-                Section("Apple TV") {
-                    if let name = model.companion.connectedTVName {
-                        LabeledContent("Connected to", value: name)
-                        Button("Disconnect") { model.companion.disconnect() }
-                        Button("Unpair This TV", role: .destructive) { model.companion.unpair() }
-                    } else {
-                        Text("Not connected").foregroundStyle(.secondary)
-                    }
+                    Text("While you're connected to an Apple TV, browsing uses the TV's server. Sign-in always uses the server chosen here.")
                 }
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .navigationTitle("Account")
+            .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
+        }
+    }
+}
+
+/// Pick the colour your name shows in chat (`place.stream.chat.profile`).
+struct ChatColorSection: View {
+    let handle: String
+    @Environment(CompanionModel.self) private var model
+    @State private var saving: RGB?
+    @State private var error: String?
+
+    var body: some View {
+        Section {
+            HStack {
+                Text("@\(handle)")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(model.chatColor?.color ?? .secondary)
+                Text("hello chat!")
+            }
+            .font(.subheadline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 7), spacing: 10) {
+                ForEach(RGB.chatPalette, id: \.self) { rgb in
+                    Button { choose(rgb) } label: {
+                        Circle()
+                            .fill(rgb.color)
+                            .frame(height: 32)
+                            .overlay {
+                                if model.chatColor == rgb {
+                                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                } else if saving == rgb {
+                                    ProgressView().tint(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Colour \(rgb.red), \(rgb.green), \(rgb.blue)")
+                    .accessibilityAddTraits(model.chatColor == rgb ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+            .disabled(saving != nil)
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+        } header: {
+            Text("Chat Name Colour")
+        }
+    }
+
+    private func choose(_ rgb: RGB) {
+        saving = rgb
+        Task {
+            defer { saving = nil }
+            do {
+                try await model.setChatColor(rgb)
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

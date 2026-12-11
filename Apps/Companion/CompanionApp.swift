@@ -1,3 +1,4 @@
+import AVFoundation
 import StreamplaceKit
 import SwiftUI
 
@@ -5,12 +6,20 @@ import SwiftUI
 struct CompanionApp: App {
     @State private var model = CompanionModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+
+    init() {
+        // Video plays with the ringer switch on silent, and keeps going in
+        // Picture in Picture after the viewer leaves the app.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+    }
 
     var body: some Scene {
         WindowGroup {
-            CompanionRootView()
+            RootView()
                 .environment(model)
                 .tint(Brand.accent)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -22,44 +31,31 @@ struct CompanionApp: App {
     }
 }
 
-struct CompanionRootView: View {
+struct RootView: View {
+    enum Tab: Hashable { case live, search, tv, account }
+
     @Environment(CompanionModel.self) private var model
-    @State private var selection: ProfileRef?
-    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+    @State private var tab = Tab.live
+    @State private var livePath = NavigationPath()
+    @State private var tvPath = NavigationPath()
+    @State private var searchPath = NavigationPath()
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            HomeView(selection: $selection)
-                .navigationTitle("Streamplace")
-        } detail: {
-            if let target = selection {
-                ChatScreen(streamer: target)
-                    .id(target.did)
-            } else {
-                ContentUnavailableView {
-                    Label("Pick a stream", systemImage: "bubble.left.and.bubble.right")
-                } description: {
-                    Text("Connect to your Apple TV to follow along, or choose a live stream to open its chat.")
-                }
+        TabView(selection: $tab) {
+            SwiftUI.Tab("Live", systemImage: "play.tv", value: Tab.live) {
+                LiveTab(path: $livePath)
+            }
+            SwiftUI.Tab("Apple TV", systemImage: "appletv", value: Tab.tv) {
+                TVTab(path: $tvPath)
+            }
+            SwiftUI.Tab("Account", systemImage: "person.crop.circle", value: Tab.account) {
+                AccountTab()
+            }
+            SwiftUI.Tab("Search", systemImage: "magnifyingglass", value: Tab.search, role: .search) {
+                SearchTab(path: $searchPath)
             }
         }
-        .onChange(of: model.companion.nowPlaying) { _, np in
-            model.tvNowPlayingChanged()
-            // Follow the TV: open its chat automatically.
-            if model.followTV, let np { selection = np.streamer }
-        }
-        .onChange(of: selection) { _, target in
-            if let target {
-                // Picking a different stream than the TV's means "just chat here".
-                if let tv = model.companion.nowPlaying?.streamer, tv.did != target.did { model.followTV = false }
-                if model.chatTarget?.did != target.did {
-                    let node = model.companion.nowPlaying?.streamer.did == target.did ? model.companion.nowPlaying?.nodeURL : nil
-                    model.openChat(target, nodeURL: node)
-                }
-            } else {
-                model.closeChat()
-            }
-        }
+        .tabViewStyle(.sidebarAdaptable)
         .onChange(of: model.companion.state) { _, state in
             guard case .connected(let welcome) = state else { return }
             model.adoptTVNode(welcome.nodeURL)
@@ -81,11 +77,44 @@ struct CompanionRootView: View {
             }
         }
         .onAppear {
-            // -SPOpenChat <did-or-handle>: open a chat directly (simulator testing).
+            // -SPOpenChat <did-or-handle>: open a stream directly (simulator testing).
             if let target = UserDefaults.standard.string(forKey: "SPOpenChat") {
-                selection = ProfileRef(did: target, handle: target)
+                tab = .live
+                livePath.append(ProfileRef(did: target, handle: target))
+            }
+            // -SPTab tv|account|search: start on another tab (screenshots).
+            switch UserDefaults.standard.string(forKey: "SPTab") {
+            case "tv": tab = .tv
+            case "account": tab = .account
+            case "search": tab = .search
+            default: break
             }
         }
         #endif
+    }
+}
+
+/// The app's light/dark setting (Account tab). `system` follows iOS.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let storageKey = "place.stream.appearance"
+
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .system: "Match System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
     }
 }

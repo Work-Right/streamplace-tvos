@@ -55,6 +55,8 @@ final class TVAppModel {
     func suspend() {
         refreshTask?.cancel()
         refreshTask = nil
+        // Sockets don't survive suspension on tvOS; close cleanly and reopen on resume.
+        companion.stop()
     }
 
     private func startAutoRefresh() {
