@@ -15,6 +15,8 @@ final class PlaybackController {
 
     let player = AVPlayer()
     private(set) var problem: Problem?
+    /// True while frames are actually playing (not buffering or paused).
+    private(set) var isPlaying = false
     private var url: URL?
     private var title = ""
     private var subtitle = ""
@@ -22,10 +24,15 @@ final class PlaybackController {
     private var failObserver: NSObjectProtocol?
     private var stallObserver: NSObjectProtocol?
     private var retryTask: Task<Void, Never>?
+    private var playingObservation: NSKeyValueObservation?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
         player.preventsDisplaySleepDuringVideoPlayback = true
+        playingObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
+            let playing = player.timeControlStatus == .playing
+            Task { @MainActor in self?.isPlaying = playing }
+        }
     }
 
     func load(url: URL, title: String, subtitle: String) {

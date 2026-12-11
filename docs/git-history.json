@@ -1,5 +1,13 @@
 [
   {
+    "hash": "a37c740bb0e32055f2e5cfd3698a212ae277f4cd",
+    "short_hash": "a37c740",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T22:57:19-08:00",
+    "message": "feat(ios): viewer app shell with stream page, tabs and PiP\n\nThe companion becomes a viewer: Live / Apple TV / Account tabs, a stream\npage with video and chat (stacked on iPhone and iPad portrait, side by\nside on wide screens, video-only in iPhone landscape), Picture in Picture\nand background audio. When the paired TV plays the stream, the page is\nchat-only unless the viewer chooses to watch here too.\n\n- PlaybackController moves to Apps/Shared for both apps.\n- Chat rooms are owned per stream page, not by the model, since the Live\n  and TV tabs can each have one open.\n- Display name is now Streamplace.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 15
+  },
+  {
     "hash": "e00c6b8ad70634ec3ecce4b31327ad506b14ad56",
     "short_hash": "e00c6b8",
     "author": "Bryan Guffey",

@@ -31,7 +31,8 @@ struct StreamScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             videoArea
-                            StreamDetails(streamer: streamer, room: room)
+                            StreamDetails(streamer: streamer, room: room, isLive: isLive)
+                            if isOffline { RecommendationsStrip(did: streamer.did) }
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -41,7 +42,8 @@ struct StreamScreen: View {
             } else {
                 VStack(spacing: 0) {
                     videoArea
-                    StreamDetails(streamer: streamer, room: room, compact: hSize == .compact)
+                    StreamDetails(streamer: streamer, room: room, isLive: isLive, compact: hSize == .compact)
+                    if isOffline { RecommendationsStrip(did: streamer.did) }
                     Divider()
                     chatArea
                 }
@@ -93,6 +95,17 @@ struct StreamScreen: View {
 
     private var isOnTV: Bool { model.companion.nowPlaying?.streamer.did == streamer.did }
     private var showsLocalVideo: Bool { !isOnTV || watchHereToo }
+    private var isOffline: Bool { showsLocalVideo && (playback.problem == .offline || playback.problem == .ended) }
+
+    /// Live if the node lists them or our player is playing; offline if the
+    /// player says so; otherwise unknown.
+    private var isLive: Bool? {
+        if isOffline || room?.state.isEnded == true { return false }
+        if model.streams.contains(where: { $0.author.did == streamer.did }) { return true }
+        if isOnTV { return true }
+        if showsLocalVideo, playback.problem == nil, playback.isPlaying { return true }
+        return nil
+    }
 
     private var title: String {
         room?.state.livestream?.record.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
@@ -163,6 +176,8 @@ struct StreamScreen: View {
 struct StreamDetails: View {
     let streamer: ProfileRef
     let room: ChatRoom?
+    /// nil while we don't know yet.
+    let isLive: Bool?
     var compact = false
 
     var body: some View {
@@ -190,7 +205,10 @@ struct StreamDetails: View {
                 }
             }
             Spacer(minLength: 8)
-            status
+            VStack(alignment: .trailing, spacing: 8) {
+                status
+                FollowButton(did: room?.state.streamer?.did ?? streamer.did)
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, compact ? 8 : 16)
@@ -198,19 +216,16 @@ struct StreamDetails: View {
 
     @ViewBuilder
     private var status: some View {
-        if let room {
-            switch room.connection {
-            case .live:
-                if room.state.isEnded {
-                    Text("Ended").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                } else {
-                    LiveBadge(viewers: room.state.viewerCount)
-                }
-            case .connecting, .reconnecting:
-                ProgressView().controlSize(.small)
-            case .stopped:
-                EmptyView()
-            }
+        switch isLive {
+        case true?:
+            LiveBadge(viewers: room?.state.viewerCount)
+        case false?:
+            Text(room?.state.isEnded == true ? "Ended" : "Offline")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.quaternary, in: Capsule())
+        case nil:
+            ProgressView().controlSize(.small)
         }
     }
 }
@@ -257,5 +272,93 @@ extension String {
     var nilIfBlank: String? {
         let t = trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t
+    }
+}
+
+/// Follow / Following for a streamer. Hidden for your own account and while
+/// the follow state is unknown; signed-out viewers are offered sign-in.
+struct FollowButton: View {
+    let did: String
+    @Environment(CompanionModel.self) private var model
+    @State private var working = false
+    @State private var showSignIn = false
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            if model.me?.did == did {
+                EmptyView()
+            } else if !model.isSignedIn {
+                Button("Follow") { showSignIn = true }
+                    .buttonStyle(.borderedProminent)
+            } else if let following = model.isFollowing(did) {
+                if following {
+                    Button("Following", action: toggle).buttonStyle(.bordered)
+                } else {
+                    Button("Follow", action: toggle).buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .controlSize(.small)
+        .disabled(working)
+        .task(id: "\(did)|\(model.me?.did ?? "")") { await model.loadFollow(did) }
+        .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
+        .alert("Couldn't update follow", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private func toggle() {
+        working = true
+        Task {
+            defer { working = false }
+            do { try await model.toggleFollow(did) } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Other streamers the node suggests while this one is offline.
+struct RecommendationsStrip: View {
+    let did: String
+    @Environment(CompanionModel.self) private var model
+    @State private var people: [Author] = []
+
+    var body: some View {
+        Group {
+            if !people.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("While you wait").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 16) {
+                            ForEach(people, id: \.did) { person in
+                                NavigationLink(value: ProfileRef(did: person.did, handle: person.handle)) {
+                                    VStack(spacing: 4) {
+                                        AvatarView(url: person.avatar, name: person.name, size: 52)
+                                            .overlay(alignment: .bottomTrailing) {
+                                                if model.streams.contains(where: { $0.author.did == person.did }) {
+                                                    Circle().fill(Brand.live).frame(width: 12, height: 12)
+                                                        .overlay(Circle().stroke(.background, lineWidth: 2))
+                                                }
+                                            }
+                                        Text(person.name).font(.caption2).lineLimit(1).frame(width: 72)
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
+        }
+        .task(id: did) {
+            guard let recs = try? await model.api.recommendations(for: did) else { return }
+            let dids = recs.map(\.did).filter { $0 != did }
+            guard !dids.isEmpty, let profiles = try? await model.api.profiles(dids: dids) else { return }
+            people = dids.compactMap { profiles[$0] }
+        }
     }
 }

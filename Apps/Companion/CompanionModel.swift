@@ -97,6 +97,39 @@ final class CompanionModel {
         try await authClient.deleteRecord(collection: "place.stream.chat.message", rkey: String(rkey))
     }
 
+    // MARK: Follows
+
+    /// The viewer's follow record per streamer DID, once looked up. A key
+    /// with a nil value means "checked: not following".
+    private(set) var follows: [String: StrongRef?] = [:]
+
+    /// Looks up whether the signed-in viewer follows `did` (public endpoint).
+    func loadFollow(_ did: String) async {
+        guard let me = authClient?.did, me != did else { return }
+        // On a network error the state stays unknown and the button stays hidden.
+        // (`try?` would flatten "not following" and "failed" into the same nil.)
+        do {
+            let ref = try await api.followRecord(viewer: me, subject: did)
+            follows[did] = .some(ref)
+        } catch {}
+    }
+
+    func isFollowing(_ did: String) -> Bool? {
+        guard let entry = follows[did] else { return nil }
+        return entry != nil
+    }
+
+    func toggleFollow(_ did: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        if let existing = follows[did] ?? nil {
+            follows[did] = .some(nil)
+            do { try await authClient.unfollow(existing) } catch { follows[did] = .some(existing); throw error }
+        } else {
+            let ref = try await authClient.follow(did)
+            follows[did] = .some(ref)
+        }
+    }
+
     // MARK: Browsing
 
     func refreshStreams() async {
@@ -153,6 +186,7 @@ final class CompanionModel {
         sessionStore.clear()
         authClient = nil
         me = nil
+        follows = [:]
     }
 
     private func restoreSession() {

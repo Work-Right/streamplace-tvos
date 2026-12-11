@@ -30,12 +30,13 @@ struct CompanionApp: App {
 }
 
 struct RootView: View {
-    enum Tab: Hashable { case live, tv, account }
+    enum Tab: Hashable { case live, search, tv, account }
 
     @Environment(CompanionModel.self) private var model
     @State private var tab = Tab.live
     @State private var livePath = NavigationPath()
     @State private var tvPath = NavigationPath()
+    @State private var searchPath = NavigationPath()
 
     var body: some View {
         TabView(selection: $tab) {
@@ -47,6 +48,9 @@ struct RootView: View {
             }
             SwiftUI.Tab("Account", systemImage: "person.crop.circle", value: Tab.account) {
                 AccountTab()
+            }
+            SwiftUI.Tab("Search", systemImage: "magnifyingglass", value: Tab.search, role: .search) {
+                SearchTab(path: $searchPath)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -76,10 +80,11 @@ struct RootView: View {
                 tab = .live
                 livePath.append(ProfileRef(did: target, handle: target))
             }
-            // -SPTab tv|account: start on another tab (screenshots).
+            // -SPTab tv|account|search: start on another tab (screenshots).
             switch UserDefaults.standard.string(forKey: "SPTab") {
             case "tv": tab = .tv
             case "account": tab = .account
+            case "search": tab = .search
             default: break
             }
         }

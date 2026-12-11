@@ -24,7 +24,7 @@ public enum StreamplaceError: Error, LocalizedError, Equatable {
 public struct StreamplaceAPI: Sendable {
     public let nodeURL: URL
     private let session: URLSession
-    private let appView: URL
+    let appView: URL
 
     public static let defaultNodeURL = URL(string: "https://stream.place")!
 
