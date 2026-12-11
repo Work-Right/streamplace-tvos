@@ -322,3 +322,28 @@ infra/push-stream.sh path/to/video.mp4  # loops a local video file (re-encoded t
 | `.github/workflows/deploy-pages.yml` | Pushes to `main` touching `docs/**` | Publishes `docs/` (the deciduous decision graph viewer) to `gh-pages`. |
 
 For private repositories under `Work-Right`, `build.yml` dispatches on-demand Tart macOS VMs (`infra/gha-macos-runners/runners.sh`, `macos-tahoe-xcode:27.2`); public repositories fall back to GitHub-hosted `macos-26` (Xcode 26.6).
+
+---
+
+## 9. Notes for agents
+
+Things an automated agent (or anyone driving this from a terminal) tends to trip over:
+
+- **List devices:** `xcrun devicectl list devices` shows paired hardware and simulators with their identifiers. `scripts/sim.sh --device` picks the paired TV and iPhone; set `TV_DEVICE` / `PHONE_DEVICE` to choose.
+- **`--no-build` reinstalls the last build.** It doesn't compile, so after changing code run without it, or you will test stale code.
+- **Launch arguments on a device need `--`.** Without it `devicectl` parses them as its own options:
+  ```sh
+  xcrun devicectl device process launch --device <udid> --terminate-existing --console \
+    <bundle-id> -- -SPOpenChat did:plc:…
+  ```
+  `--console` streams the app's stdout/stderr (the companion protocol logs there). Ending it with `timeout` reports "signal 15", which is the launch being stopped, not a crash.
+- **Crash reports from a device:**
+  ```sh
+  xcrun devicectl device info files --device <udid> --domain-type systemCrashLogs | grep Streamplace
+  xcrun devicectl device copy from --device <udid> --domain-type systemCrashLogs \
+    --source <name>.ips --destination /tmp/<name>.ips
+  ```
+  The `.ips` file is one JSON header line followed by a JSON body; `termination.details` usually states the cause.
+- **The simulator is more permissive than hardware.** Privacy enforcement (TCC: microphone, camera, …) only kills the app on a real device, so verify WebRTC playback and anything touching protected resources with `--device`.
+- **Which streams use WebRTC:** streams whose segments have B-frames always play over HLS. The chat WebSocket (`wss://<node>/api/websocket/<did>`) sends `place.stream.segment` messages with `video[].bframes`; use a stream without B-frames to exercise WebRTC.
+- **Commit hooks:** the repo's pre-commit and pre-push hooks back up the issue and decision databases and run checks; run `git add`, `git commit` and `git push` as separate commands. A long chained command can be misread by the safety hook as an attempt to change `core.hooksPath` and blocked.
