@@ -32,22 +32,28 @@ You also need `gh` with the `admin:org` scope.
   the runner with the org and installs it as the VM user's LaunchAgent, which
   runs in the auto-login GUI session that simulators need. Running `up` again is
   safe: it skips VMs that already exist and runners that are already set up.
-- **Registration:** org-level runners in the `Default` group, which serves
-  private repos only. Each runner is named `macmini-gha-macos-N` and has the
-  labels `self-hosted, macOS, ARM64, macmini, tart`. A workflow selects them
-  with `runs-on: [self-hosted, macOS, ARM64, macmini]`.
+- **Registration:** org-level runners in a dedicated `macos-tart` runner
+  group. `up` creates the group if it's missing and opens it only to the
+  repos in `GHA_MACOS_REPOS` (space-separated; default `streamplace-tvos`),
+  never to public repos. Each runner is named `macmini-gha-macos-N` and has
+  the labels `self-hosted, macOS, ARM64, macmini, tart`. A workflow selects
+  them with `runs-on: [self-hosted, macOS, ARM64, macmini]`. To let another
+  repo use them, rerun `up` with that repo added to `GHA_MACOS_REPOS`.
 
 ## Trade-offs
 
 - **Isolation:** jobs run inside a VM, not as the host user, so they can't
   read the host's home directory, keychains, 1Password token or `gh`
-  credentials. The VM keeps the image's default `admin`/`admin` login. The
-  account is only reachable from the host over Tart's NAT network, and
-  anything on the host already runs as the host user.
+  credentials. Provisioning turns off the guest's SSH server (Remote Login);
+  the host drives the VM through `tart exec`. The image's default
+  `admin`/`admin` account stays, because auto-login depends on it, but with
+  SSH off it has no network login. The two VMs share Tart's NAT network.
+  Softnet would isolate them from each other, but it needs a setuid helper
+  on the host, so it isn't used.
 - **Persistent, not ephemeral:** like the Linux runner, each VM keeps its state
   between jobs. Builds stay warm (DerivedData, SwiftPM), but one job can affect
-  the next. Only same-repo branches of private repos can run here, because the
-  Default group doesn't allow public repos and forks of a private repo can't
+  the next. Only same-repo branches of the repos in the runner group can run
+  here: the group excludes public repos, and forks of a private repo can't
   trigger workflows. If that ever changes, switch to ephemeral clones of a
   golden VM for each job.
 - **No hosted fallback:** if both VMs are down, private-repo jobs queue until

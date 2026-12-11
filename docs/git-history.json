@@ -1,5 +1,13 @@
 [
   {
+    "hash": "7c92494369a6620b7d1db8d75e7214ecb882ddbe",
+    "short_hash": "7c92494",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:40:16-08:00",
+    "message": "ci: self-hosted macOS runners in Tart VMs; private repos build there\n\nrunners.sh up|status|down manages two Tart macOS VMs on the Mac mini,\neach registering an org-level runner (labels macmini, tart). build.yml\nruns on them for private repos and on hosted macos-26 for public ones.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "f6f383d5edbe0592c02b779ce5884eb4cefa77b2",
     "short_hash": "f6f383d",
     "author": "Bryan Guffey",

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Runs INSIDE a Tart macOS VM (as the image's auto-logged-in `admin` user), fed
 # on stdin by runners.sh after it prepends:
-#   RUNNER_TOKEN=…  RUNNER_NAME=…  RUNNER_VERSION=…  RUNNER_SHA256=…  ORG_URL=…
+#   RUNNER_TOKEN=…  RUNNER_NAME=…  RUNNER_VERSION=…  RUNNER_SHA256=…  ORG_URL=…  RUNNER_GROUP=…
 # Installs the GitHub Actions runner as a per-user LaunchAgent (svc.sh), which
 # needs the GUI login session the image auto-logs in to: simulators require it.
 set -euo pipefail
 
-: "${RUNNER_TOKEN:?}" "${RUNNER_NAME:?}" "${RUNNER_VERSION:?}" "${RUNNER_SHA256:?}" "${ORG_URL:?}"
+: "${RUNNER_TOKEN:?}" "${RUNNER_NAME:?}" "${RUNNER_VERSION:?}" "${RUNNER_SHA256:?}" "${ORG_URL:?}" "${RUNNER_GROUP:?}"
+
+# The host drives the VM through `tart exec` (guest agent), so the image's SSH
+# server with its default admin/admin login isn't needed: turn it off. The
+# image's admin has passwordless sudo.
+sudo -n systemsetup -f -setremotelogin off >/dev/null
 
 export PATH="/opt/homebrew/bin:$PATH"
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
@@ -31,7 +36,7 @@ rm -f "$tarball"
 # Default labels (self-hosted, macOS, ARM64) are added by the runner itself.
 ./config.sh --unattended --replace \
   --url "$ORG_URL" --token "$RUNNER_TOKEN" \
-  --name "$RUNNER_NAME" --runnergroup Default \
+  --name "$RUNNER_NAME" --runnergroup "$RUNNER_GROUP" \
   --labels macmini,tart --work _work
 
 ./svc.sh install

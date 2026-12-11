@@ -241,6 +241,39 @@
       "created_at": "2026-12-10T19:34:45.756203-08:00",
       "updated_at": "2026-12-10T19:34:45.756203-08:00",
       "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"f6f383d\",\"confidence\":85}"
+    },
+    {
+      "id": 23,
+      "change_id": "49c2aec3-dc59-40ab-abd2-e1716e84efa8",
+      "node_type": "option",
+      "title": "Tart macOS VMs (mirrors OrbStack Linux runner) vs dedicated macOS user",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:40:22.720981-08:00",
+      "updated_at": "2026-12-10T19:40:22.720981-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":80}"
+    },
+    {
+      "id": 24,
+      "change_id": "6dfb1877-4164-4904-943c-62b833a68e3b",
+      "node_type": "decision",
+      "title": "Self-hosted runners as 2 persistent Tart VMs (xcode 27.2); dedicated user rejected: ~ is group-readable by staff",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:40:22.737746-08:00",
+      "updated_at": "2026-12-10T19:40:22.737746-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":80}"
+    },
+    {
+      "id": 25,
+      "change_id": "d2a83319-0689-4b55-8b0e-0113f7e82dde",
+      "node_type": "action",
+      "title": "runners.sh + provision-vm.sh; build.yml routes private repos to self-hosted",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:40:22.761495-08:00",
+      "updated_at": "2026-12-10T19:40:22.761495-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"7c92494\",\"confidence\":75}"
     }
   ],
   "edges": [
@@ -496,6 +529,50 @@
       "weight": 1.0,
       "rationale": "implementation",
       "created_at": "2026-12-10T19:34:47.608940-08:00"
+    },
+    {
+      "id": 24,
+      "from_node_id": 16,
+      "to_node_id": 23,
+      "from_change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "to_change_id": "49c2aec3-dc59-40ab-abd2-e1716e84efa8",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "user asked for self-hosted macOS runners",
+      "created_at": "2026-12-10T19:40:25.898280-08:00"
+    },
+    {
+      "id": 25,
+      "from_node_id": 18,
+      "to_node_id": 24,
+      "from_change_id": "a2f4a96b-026d-4e3d-aa81-0c9a32d2737f",
+      "to_change_id": "6dfb1877-4164-4904-943c-62b833a68e3b",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "revisited at user request",
+      "created_at": "2026-12-10T19:40:25.905347-08:00"
+    },
+    {
+      "id": 26,
+      "from_node_id": 23,
+      "to_node_id": 24,
+      "from_change_id": "49c2aec3-dc59-40ab-abd2-e1716e84efa8",
+      "to_change_id": "6dfb1877-4164-4904-943c-62b833a68e3b",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen",
+      "created_at": "2026-12-10T19:40:25.911477-08:00"
+    },
+    {
+      "id": 27,
+      "from_node_id": 24,
+      "to_node_id": 25,
+      "from_change_id": "6dfb1877-4164-4904-943c-62b833a68e3b",
+      "to_change_id": "d2a83319-0689-4b55-8b0e-0113f7e82dde",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implementation",
+      "created_at": "2026-12-10T19:40:25.917400-08:00"
     }
   ]
 }

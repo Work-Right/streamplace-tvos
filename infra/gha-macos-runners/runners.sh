@@ -7,6 +7,9 @@
 #   infra/gha-macos-runners/runners.sh status       VMs, LaunchAgents and GitHub's view of the runners
 #   infra/gha-macos-runners/runners.sh down         deregister the runners, stop and delete the VMs
 #
+# Runners join the org runner group "macos-tart", open only to the repos in
+# GHA_MACOS_REPOS (space-separated names; default: streamplace-tvos).
+#
 # Needs: tart (brew install openai/tools/tart), gh logged in with admin:org.
 # Apple's macOS license caps a host at two concurrent macOS VMs, hence COUNT ≤ 2.
 # See README.md here for the design and its trade-offs.
@@ -19,6 +22,10 @@ IMAGE="${GHA_MACOS_IMAGE:-ghcr.io/cirruslabs/macos-tahoe-xcode:27.2}"
 CPUS="${GHA_MACOS_CPUS:-4}"
 MEMORY_MB="${GHA_MACOS_MEMORY_MB:-12288}"
 PREFIX=gha-macos
+# Dedicated runner group, limited to the repos listed here rather than every
+# private repo in the org (the Default group).
+RUNNER_GROUP=macos-tart
+REPOS="${GHA_MACOS_REPOS:-streamplace-tvos}"
 AGENT_PREFIX=com.workright.tart-runner
 AGENTS_DIR="$HOME/Library/LaunchAgents"
 LOG_DIR="$HOME/Library/Logs"
@@ -88,6 +95,22 @@ runner_release() { # prints "VERSION SHA256" of the latest osx-arm64 runner
     (.body | capture("BEGIN SHA osx-arm64 -->(?<sha>[0-9a-f]{64})").sha)'
 }
 
+ensure_runner_group() {
+  local gid repo rid
+  gid="$(gh api "orgs/$ORG/actions/runner-groups" --paginate \
+    | jq -r --arg n "$RUNNER_GROUP" '.runner_groups[] | select(.name == $n) | .id')"
+  if [[ -z $gid ]]; then
+    echo "==> creating runner group $RUNNER_GROUP (selected repos, no public repos)"
+    gid="$(gh api -X POST "orgs/$ORG/actions/runner-groups" \
+      -f name="$RUNNER_GROUP" -f visibility=selected \
+      -F allows_public_repositories=false --jq .id)"
+  fi
+  for repo in $REPOS; do
+    rid="$(gh api "repos/$ORG/$repo" --jq .id)"
+    gh api -X PUT "orgs/$ORG/actions/runner-groups/$gid/repositories/$rid" >/dev/null
+  done
+}
+
 cmd_up() {
   local count=${1:-2} i vm token version sha
   [[ $count =~ ^[12]$ ]] || die "COUNT must be 1 or 2 (macOS allows two VMs per host)"
@@ -96,6 +119,7 @@ cmd_up() {
   read -r version sha < <(runner_release)
   [[ -n $version && ${#sha} -eq 64 ]] || die "could not read the latest runner release"
   mkdir -p "$AGENTS_DIR" "$LOG_DIR"
+  ensure_runner_group
 
   for i in $(seq 1 "$count"); do
     vm="$PREFIX-$i"
@@ -110,9 +134,9 @@ cmd_up() {
 
     echo "==> provisioning runner $(runner_name "$vm")"
     token="$(gh api -X POST "orgs/$ORG/actions/runners/registration-token" --jq .token)"
-    { printf 'RUNNER_TOKEN=%q RUNNER_NAME=%q RUNNER_VERSION=%q RUNNER_SHA256=%q ORG_URL=%q\n' \
-        "$token" "$(runner_name "$vm")" "$version" "$sha" "$ORG_URL"
-      printf 'export RUNNER_TOKEN RUNNER_NAME RUNNER_VERSION RUNNER_SHA256 ORG_URL\n'
+    { printf 'RUNNER_TOKEN=%q RUNNER_NAME=%q RUNNER_VERSION=%q RUNNER_SHA256=%q ORG_URL=%q RUNNER_GROUP=%q\n' \
+        "$token" "$(runner_name "$vm")" "$version" "$sha" "$ORG_URL" "$RUNNER_GROUP"
+      printf 'export RUNNER_TOKEN RUNNER_NAME RUNNER_VERSION RUNNER_SHA256 ORG_URL RUNNER_GROUP\n'
       cat provision-vm.sh
     } | tart exec -i "$vm" /bin/bash -s
   done
