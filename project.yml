@@ -68,8 +68,10 @@ targets:
     info:
       path: Apps/Companion/Info.plist
       properties:
-        CFBundleDisplayName: Streamplace Remote
+        CFBundleDisplayName: Streamplace
         UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -79,7 +81,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSLocalNetworkUsageDescription: Streamplace Remote finds your Apple TV on the local network so you can chat while you watch.
+        NSLocalNetworkUsageDescription: Streamplace finds your Apple TV on the local network so you can send streams to it and chat while you watch.
         NSBonjourServices:
           - _spcompanion._tcp
         SPDefaultNodeURL: $(SP_DEFAULT_NODE_URL)

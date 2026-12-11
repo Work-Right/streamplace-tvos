@@ -19,14 +19,6 @@ final class CompanionModel {
     private(set) var me: Author?
     private let sessionStore = KeychainSessionStore(service: "\(CompanionModel.appScheme).session")
 
-    // Chat
-    /// The streamer whose chat is open. It follows the TV, or a stream picked on the phone.
-    private(set) var chatTarget: ProfileRef?
-    private(set) var chatRoom: ChatRoom?
-    private(set) var chatNodeURL: URL?
-    /// When set, the phone stays on this chat even if the TV changes channel.
-    var followTV = true
-
     // Browsing
     private(set) var streams: [LivestreamView] = []
     private(set) var avatars: [String: Author] = [:]
@@ -53,16 +45,9 @@ final class CompanionModel {
         companion.stopBrowsing()
     }
 
-    // MARK: TV following
-
-    /// Called when the TV's now-playing changes.
-    func tvNowPlayingChanged() {
-        guard followTV, let np = companion.nowPlaying else { return }
-        openChat(np.streamer, nodeURL: np.nodeURL)
-    }
+    // MARK: TV remote
 
     func playOnTV(_ streamer: ProfileRef) {
-        followTV = true
         companion.send(.play(streamer: streamer))
     }
 
@@ -76,29 +61,25 @@ final class CompanionModel {
 
     // MARK: Chat
 
-    func openChat(_ streamer: ProfileRef, nodeURL: URL? = nil) {
-        // A TV-supplied node gets the same validation as one the user types.
+    /// A chat room for a streamer. A TV-supplied node gets the same validation
+    /// as one the user types; anything else uses the browsing node.
+    func makeChatRoom(for streamer: ProfileRef, nodeURL: URL? = nil) -> ChatRoom {
         let node = nodeURL.flatMap { try? StreamplaceAPI.normalizeNodeURL($0.absoluteString) } ?? self.nodeURL
-        if chatTarget?.did == streamer.did, chatNodeURL == node, chatRoom != nil { return }
-        chatRoom?.stop()
-        let room = ChatRoom(streamer: streamer.did, api: StreamplaceAPI(nodeURL: node))
-        room.start()
-        chatRoom = room
-        chatTarget = streamer
-        chatNodeURL = node
+        return ChatRoom(streamer: streamer.did, api: StreamplaceAPI(nodeURL: node))
     }
 
-    func closeChat() {
-        chatRoom?.stop()
-        chatRoom = nil
-        chatTarget = nil
-        chatNodeURL = nil
+    /// The node to use for a streamer: the TV's if it's playing them, else ours.
+    func nodeURL(for streamer: ProfileRef) -> URL {
+        if let np = companion.nowPlaying, np.streamer.did == streamer.did,
+           let url = try? StreamplaceAPI.normalizeNodeURL(np.nodeURL.absoluteString) {
+            return url
+        }
+        return nodeURL
     }
 
     /// Sends a chat message as the signed-in user, showing it immediately.
-    func send(_ text: String, replyTo: ChatMessage?) async throws {
+    func send(_ text: String, replyTo: ChatMessage?, in room: ChatRoom, to target: ProfileRef) async throws {
         guard let authClient, let me else { throw OAuthError.notSignedIn }
-        guard let room = chatRoom, let target = chatTarget else { return }
         // A handle-only target (from a deep link) must be resolved to a DID for the record:
         // a handle in `streamer` would be accepted by the PDS but never reach this chat.
         var streamerDID = target.did.hasPrefix("did:") ? target.did : room.state.streamer?.did

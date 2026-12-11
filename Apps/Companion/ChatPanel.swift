@@ -1,9 +1,11 @@
 import StreamplaceKit
 import SwiftUI
 
-/// Full chat for one stream, with a composer when signed in.
-struct ChatScreen: View {
+/// The chat for one stream: messages plus a composer when signed in.
+/// The stream page hosts it under the video (or beside it on iPad).
+struct ChatPanel: View {
     let streamer: ProfileRef
+    let room: ChatRoom
     @Environment(CompanionModel.self) private var model
     @State private var draft = ""
     @State private var replyTo: ChatMessage?
@@ -17,68 +19,9 @@ struct ChatScreen: View {
     @FocusState private var composerFocused: Bool
 
     var body: some View {
-        Group {
-            if let room = model.chatRoom, room.streamer == streamer.did {
-                messages(room)
-            } else {
-                ProgressView()
-            }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { toolbar }
-        .safeAreaInset(edge: .bottom) { composer }
-        .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
-    }
-
-    private var title: String {
-        model.chatRoom?.state.streamer?.name ?? "@\(streamer.handle)"
-    }
-
-    private var isOnTV: Bool { model.companion.nowPlaying?.streamer.did == streamer.did }
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            VStack(spacing: 0) {
-                Text(title).font(.headline).lineLimit(1)
-                if let room = model.chatRoom {
-                    HStack(spacing: 4) {
-                        switch room.connection {
-                        case .live:
-                            if room.state.isEnded {
-                                Text("Stream ended")
-                            } else {
-                                Circle().fill(Brand.live).frame(width: 6, height: 6)
-                                Text("\(room.state.viewerCount ?? 0) watching")
-                            }
-                        case .connecting: Text("Connecting…")
-                        case .reconnecting: Text("Reconnecting…")
-                        case .stopped: EmptyView()
-                        }
-                    }
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
-            }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            if model.companion.connectedTVName != nil {
-                if isOnTV {
-                    Menu {
-                        let visible = model.companion.nowPlaying?.chatOverlayVisible ?? false
-                        Button(visible ? "Hide Chat on TV" : "Show Chat on TV") { model.setTVChatOverlay(!visible) }
-                        Button("Stop TV Playback", role: .destructive) { model.stopTV() }
-                    } label: {
-                        Image(systemName: "appletv.fill").accessibilityLabel("TV controls")
-                    }
-                } else {
-                    Button { model.playOnTV(streamer) } label: {
-                        Label("Play on TV", systemImage: "appletv")
-                    }
-                }
-            }
-        }
+        messages(room)
+            .safeAreaInset(edge: .bottom) { composer }
+            .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
     }
 
     private func messages(_ room: ChatRoom) -> some View {
@@ -243,7 +186,7 @@ struct ChatScreen: View {
         Task {
             defer { sending = false }
             do {
-                try await model.send(text, replyTo: replyTo)
+                try await model.send(text, replyTo: replyTo, in: room, to: streamer)
                 draft = ""
                 replyTo = nil
                 pinnedToBottom = true
