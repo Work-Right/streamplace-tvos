@@ -159,6 +159,31 @@ struct CompanionPairingTests {
         try await waitUntil { phone.connectedTVName != nil && phone.nowPlaying == np }
     }
 
+    /// tvOS closes the listener on suspend and reopens it on resume (on a new
+    /// port); a paired phone must get back in with its proof, no code.
+    @Test func pairedPhoneReconnectsAfterListenerRestart() async throws {
+        let (server, port) = try await startServer()
+        defer { server.stop() }
+        let tokens = MemoryTokenStore()
+        let phone = client(tokens)
+        server.openPairing()
+        phone.connect(to: tv(server, port: port))
+        try await waitUntil { if case .needsCode = phone.state { true } else { false } }
+        phone.submit(code: server.pairingCode)
+        try await waitUntil { phone.connectedTVName != nil }
+
+        server.stop()
+        #expect(server.isAdvertising == false)
+        try await waitUntil { phone.connectedTVName == nil }
+
+        server.start()
+        try await waitUntil { server.isAdvertising && server.listenerPort != nil }
+        #expect(server.lastError == nil)
+        phone.connect(to: tv(server, port: server.listenerPort!))
+        try await waitUntil { phone.connectedTVName != nil }
+        #expect(server.connectedDevices.map(\.id) == ["phone-1"])
+    }
+
     @Test func impostorTVIsNotTrusted() async throws {
         // The real TV pairs the phone.
         let (real, realPort) = try await startServer(tvID: "living-room")
