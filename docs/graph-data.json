@@ -549,6 +549,17 @@
       "created_at": "2026-12-10T23:25:08.157894-08:00",
       "updated_at": "2026-12-10T23:25:08.157894-08:00",
       "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"afeda14\",\"confidence\":90}"
+    },
+    {
+      "id": 51,
+      "change_id": "809d3eba-e971-4179-95c0-0e567b1ba9ca",
+      "node_type": "outcome",
+      "title": "Addressed PR-Agent findings on PR #4 (unfollow repo check, handle follow, ban copy)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:41:05.942568-08:00",
+      "updated_at": "2026-12-10T23:41:05.942568-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"00bb904\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -1101,6 +1112,17 @@
       "weight": 1.0,
       "rationale": "Pre-PR review fixes",
       "created_at": "2026-12-10T23:25:24.162329-08:00"
+    },
+    {
+      "id": 51,
+      "from_node_id": 38,
+      "to_node_id": 51,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "809d3eba-e971-4179-95c0-0e567b1ba9ca",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "PR-Agent fixes",
+      "created_at": "2026-12-10T23:41:07.655078-08:00"
     }
   ]
 }

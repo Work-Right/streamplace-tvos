@@ -77,26 +77,69 @@ extension StreamplaceAPI {
         return comps.url!
     }
 
-    /// The like count for a video, plus `viewer`'s own like if it's among the
-    /// first `scan` likes (the endpoint has no "did I like this" parameter).
-    public func likes(subject: String, viewer: String?, maxPages: Int = 10) async throws -> (count: Int, mine: StrongRef?) {
+    /// The like count for a video, plus `viewer`'s own like.
+    ///
+    /// The endpoint has no "did I like this" parameter, so this pages through
+    /// up to `maxPages` pages of likes; if that runs out first, it checks the
+    /// viewer's own repo instead. `complete` is false only when neither could
+    /// say for sure, and then a nil `mine` must not be read as "not liked".
+    public func likes(subject: String, viewer: String?, maxPages: Int = 10) async throws -> (count: Int, mine: StrongRef?, complete: Bool) {
         var cursor: String?
         var count = 0
-        // The count comes with the first page; keep paging only to find the
-        // viewer's own like, so a popular video doesn't invite a second one.
         for pageIndex in 0..<max(maxPages, 1) {
             var query = ["subject": subject, "limit": "100"]
             if let cursor { query["cursor"] = cursor }
             let page: LikesPage = try await xrpc("place.stream.getLikes", query: query)
             if pageIndex == 0 { count = page.count }
-            guard let viewer else { break }
+            guard let viewer else { return (count, nil, true) }
             if let mine = page.likes?.first(where: { $0.author.did == viewer }) {
-                return (count, StrongRef(uri: mine.uri, cid: mine.cid))
+                return (count, StrongRef(uri: mine.uri, cid: mine.cid), true)
             }
-            guard let next = page.cursor, !next.isEmpty, next != cursor, !(page.likes ?? []).isEmpty else { break }
+            guard let next = page.cursor, !next.isEmpty, next != cursor, !(page.likes ?? []).isEmpty else {
+                return (count, nil, true)
+            }
             cursor = next
         }
-        return (count, nil)
+        guard let viewer else { return (count, nil, true) }
+        let own = try await ownLike(subject: subject, viewer: viewer, maxPages: maxPages)
+        return (count, own.mine, own.complete)
+    }
+
+    /// Looks for `viewer`'s like of `subject` in their own repo
+    /// (`place.stream.like` records on their PDS).
+    func ownLike(subject: String, viewer: String, maxPages: Int) async throws -> (mine: StrongRef?, complete: Bool) {
+        struct Page: Decodable {
+            struct Item: Decodable {
+                struct Value: Decodable { let subject: String? }
+                let uri: String
+                let cid: String
+                let value: Value?
+            }
+            let records: [Item]
+            let cursor: String?
+        }
+        let pds = try await pdsURL(for: viewer)
+        var cursor: String?
+        for _ in 0..<max(maxPages, 1) {
+            var comps = URLComponents(url: pds.appending(path: "xrpc/com.atproto.repo.listRecords"), resolvingAgainstBaseURL: false)!
+            comps.queryItems = [
+                URLQueryItem(name: "repo", value: viewer),
+                URLQueryItem(name: "collection", value: "place.stream.like"),
+                URLQueryItem(name: "limit", value: "100"),
+            ] + (cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? [])
+            var req = URLRequest(url: comps.url!)
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await session.data(for: req)
+            try Self.check(response, data: data)
+            let page: Page
+            do { page = try JSONDecoder().decode(Page.self, from: data) } catch { throw StreamplaceError.invalidResponse }
+            if let mine = page.records.first(where: { $0.value?.subject == subject }) {
+                return (StrongRef(uri: mine.uri, cid: mine.cid), true)
+            }
+            guard let next = page.cursor, !next.isEmpty, next != cursor, !page.records.isEmpty else { return (nil, true) }
+            cursor = next
+        }
+        return (nil, false)
     }
 }
 

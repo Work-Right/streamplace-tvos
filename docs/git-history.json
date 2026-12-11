@@ -1,5 +1,13 @@
 [
   {
+    "hash": "00bb9043ce52cae2bcf7e4522639baf11ea0a665",
+    "short_hash": "00bb904",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:40:55-08:00",
+    "message": "fix(ios): address PR-Agent review on the viewer\n\n- unfollow refuses follow URIs from another repo, like unlike does.\n- Follow is hidden until the streamer resolves to a DID, so a\n  handle-only deep link never writes a follow with a handle subject.\n- Ban confirmation says a ban is a Bluesky block from the\n  streamer's account.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "afeda14be94ba1e593b5c11ed167aebea19dea6b",
     "short_hash": "afeda14",
     "author": "Bryan Guffey",

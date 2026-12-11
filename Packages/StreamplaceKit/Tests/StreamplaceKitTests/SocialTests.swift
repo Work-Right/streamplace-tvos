@@ -228,6 +228,34 @@ struct VideoTests {
         #expect(result.mine?.uri == "at://did:plc:me/place.stream.like/9")
     }
 
+    @Test func fallsBackToTheViewersRepoWhenLikesRunLong() async throws {
+        let http = SocialMockURLProtocol.install(host: "videos.test") { req in
+            let n = Int(SocialMockURLProtocol.query(req)["cursor"] ?? "0") ?? 0
+            return (200, Data(#"{"subject":"at://s","count":5000,"cursor":"\#(n + 1)","likes":[{"uri":"at://did:plc:x/place.stream.like/\#(n)","cid":"c","author":{"did":"did:plc:x","handle":"x"},"record":{},"indexedAt":"t"}]}"#.utf8))
+        }
+        _ = SocialMockURLProtocol.install(host: "plc-likes.test") { _ in
+            (200, Data(##"{"service":[{"id":"#atproto_pds","serviceEndpoint":"https://pds-likes.test"}]}"##.utf8))
+        }
+        _ = SocialMockURLProtocol.install(host: "pds-likes.test") { _ in
+            (200, Data(#"{"records":[{"uri":"at://did:plc:me/place.stream.like/a","cid":"ca","value":{"subject":"at://other"}},{"uri":"at://did:plc:me/place.stream.like/b","cid":"cb","value":{"subject":"at://s"}}]}"#.utf8))
+        }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http, plcDirectory: URL(string: "https://plc-likes.test")!)
+        let result = try await api.likes(subject: "at://s", viewer: "did:plc:me", maxPages: 2)
+        #expect(result.count == 5000)
+        #expect(result.mine?.uri == "at://did:plc:me/place.stream.like/b")
+        #expect(result.complete)
+        #expect(Self.requests.count == 2)
+
+        // Neither source could settle it: say so rather than "not liked".
+        _ = SocialMockURLProtocol.install(host: "pds-likes.test") { req in
+            let n = Int(SocialMockURLProtocol.query(req)["cursor"] ?? "0") ?? 0
+            return (200, Data(#"{"cursor":"\#(n + 1)","records":[{"uri":"at://did:plc:me/place.stream.like/\#(n)","cid":"c","value":{"subject":"at://other"}}]}"#.utf8))
+        }
+        let unsure = try await api.likes(subject: "at://s", viewer: "did:plc:me", maxPages: 2)
+        #expect(unsure.mine == nil)
+        #expect(!unsure.complete)
+    }
+
     @Test func unlikeOnlyDeletesYourOwnLikeRecords() async throws {
         let http = SocialMockURLProtocol.install(host: "videos.test") { _ in (200, Data("{}".utf8)) }
         let session = OAuthSession(nodeURL: Self.node, issuer: "https://issuer.test", clientID: "cid",

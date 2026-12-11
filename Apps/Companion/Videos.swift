@@ -261,7 +261,7 @@ struct VideoScreen: View {
               !liking, viewer == model.me?.did else { return }
         likeCount = result.count
         myLike = result.mine
-        likesKnown = viewer != nil
+        likesKnown = viewer != nil && result.complete
     }
 
     private func toggleLike() async {
@@ -273,9 +273,14 @@ struct VideoScreen: View {
                 let result = try await model.api.likes(subject: video.uri, viewer: client.did)
                 likeCount = result.count
                 myLike = result.mine
-                likesKnown = true
                 // Already liked elsewhere: show it rather than flipping it.
-                if result.mine != nil { return }
+                if result.mine != nil { likesKnown = true; return }
+                // Couldn't rule out an existing like: don't risk a second one.
+                guard result.complete else {
+                    error = "Couldn't check whether you've already liked this video. Try again later."
+                    return
+                }
+                likesKnown = true
             }
             if let mine = myLike {
                 try await client.unlike(mine)
