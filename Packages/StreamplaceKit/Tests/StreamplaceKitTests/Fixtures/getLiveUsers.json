@@ -1,0 +1,151 @@
+{
+    "streams": [
+        {
+            "$type": "place.stream.livestream#livestreamView",
+            "author": {
+                "did": "did:plc:2zmxikig2sj7gqaezl5gntae",
+                "handle": "iame.li"
+            },
+            "cid": "bafyreidopi2u3bsqcviot43c4hejvrdbcef4ihbady42qxndvvabzd4l5u",
+            "indexedAt": "2026-12-11T01:09:33Z",
+            "record": {
+                "$type": "place.stream.livestream",
+                "activity": {
+                    "$type": "place.stream.defs#activityLabel",
+                    "label": "just_chatting"
+                },
+                "agent": "@streamplace/components/0.13.10 (web, Chrome)",
+                "createdAt": "2026-12-11T00:44:20Z",
+                "idleTimeoutSeconds": 300,
+                "lastSeenAt": "2026-12-11T01:09:03.944Z",
+                "notificationSettings": {
+                    "pushNotification": true
+                },
+                "post": {
+                    "$type": "com.atproto.repo.strongRef",
+                    "cid": "bafyreiczn7eqpni2thoufc6ilw7p766lptlzqkahlpgrmfh2zw27n5qzuy",
+                    "uri": "at://did:plc:2zmxikig2sj7gqaezl5gntae/app.bsky.feed.post/3n4e5z3vjmiky"
+                },
+                "tags": [
+                    "lang:en"
+                ],
+                "thumb": {
+                    "$type": "blob",
+                    "ref": {
+                        "$link": "bafkreide4w6p6gyasxk5ihqj3gsmsolcti46lmg7sqwc2nga2noyylnwce"
+                    },
+                    "mimeType": "image/jpeg",
+                    "size": 239604
+                },
+                "title": "big walk isn't nominated for best game so who even cares :(",
+                "url": "https://stream.place/did:plc:2zmxikig2sj7gqaezl5gntae"
+            },
+            "uri": "at://did:plc:2zmxikig2sj7gqaezl5gntae/place.stream.livestream/3n4e5z44pkvky",
+            "viewerCount": {
+                "$type": "place.stream.livestream#viewerCount",
+                "count": 10
+            }
+        },
+        {
+            "$type": "place.stream.livestream#livestreamView",
+            "author": {
+                "did": "did:plc:3nfungjnrpap44r24uxy6pta",
+                "handle": "picketpolecat.vtubers.social"
+            },
+            "cid": "bafyreiakbdhvuuii2s6zlfnwcm4dde5fiymdo3kzepcrqpsi7rrpc47wxe",
+            "indexedAt": "2026-12-11T01:09:33Z",
+            "record": {
+                "$type": "place.stream.livestream",
+                "activity": {
+                    "$type": "place.stream.defs#activityLabel",
+                    "label": "just_chatting"
+                },
+                "agent": "@streamplace/components/0.13.10 (web, Chrome)",
+                "createdAt": "2026-12-10T23:36:07Z",
+                "idleTimeoutSeconds": 300,
+                "lastSeenAt": "2026-12-11T01:09:06.712Z",
+                "notificationSettings": {
+                    "pushNotification": true
+                },
+                "post": {
+                    "$type": "com.atproto.repo.strongRef",
+                    "cid": "bafyreigq6s7zu3aavxhu5v2seu4pcritz7cb4q2c4gkjf7vdx764t6vjtm",
+                    "uri": "at://did:plc:3nfungjnrpap44r24uxy6pta/app.bsky.feed.post/3n4e274yx4v2d"
+                },
+                "tags": [
+                    "vtuber",
+                    "RmblPak",
+                    "art",
+                    "LGBTQIA",
+                    "shinyhunting",
+                    "pokemon",
+                    "lang:en",
+                    "gaming"
+                ],
+                "thumb": {
+                    "$type": "blob",
+                    "ref": {
+                        "$link": "bafkreiclg36ungtmjpkek5kcltbzgqyhv6divc24woiubqwwxwxvgkozj4"
+                    },
+                    "mimeType": "image/jpeg",
+                    "size": 188211
+                },
+                "title": "Let's cringe at GTA6 Sweeping the Video Game Awards 2026!",
+                "url": "https://stream.place/did:plc:3nfungjnrpap44r24uxy6pta"
+            },
+            "uri": "at://did:plc:3nfungjnrpap44r24uxy6pta/place.stream.livestream/3n4e275pytj2o",
+            "viewerCount": {
+                "$type": "place.stream.livestream#viewerCount",
+                "count": 2
+            }
+        },
+        {
+            "$type": "place.stream.livestream#livestreamView",
+            "author": {
+                "did": "did:plc:3lrf6zdan6pmjgd2ohrnyl3q",
+                "handle": "pubtoons.com"
+            },
+            "cid": "bafyreidykucsulbpg6psvtfkxwksc5u76xc33eva4gskel34cwj7vutsly",
+            "indexedAt": "2026-12-11T01:09:33Z",
+            "record": {
+                "$type": "place.stream.livestream",
+                "activity": {
+                    "$type": "place.stream.defs#activityLabel",
+                    "label": "art"
+                },
+                "agent": "@streamplace/components/0.13.7 (web, Chrome)",
+                "canonicalUrl": "https://pubtoons.com",
+                "createdAt": "2026-12-06T21:47:10Z",
+                "idleTimeoutSeconds": 0,
+                "lastSeenAt": "2026-12-11T01:09:31.649Z",
+                "notificationSettings": {
+                    "pushNotification": false
+                },
+                "tags": [
+                    "cartoons",
+                    "animation",
+                    "educational",
+                    "historical",
+                    "fnord",
+                    "stopmotion",
+                    "claymation"
+                ],
+                "thumb": {
+                    "$type": "blob",
+                    "ref": {
+                        "$link": "bafkreih4d2uphdc34ir56ak2idopwqdpol3wt5kxptt53knnxzs6s2ibzq"
+                    },
+                    "mimeType": "image/jpeg",
+                    "size": 70834
+                },
+                "title": "FREE CARTOONS, 24/7",
+                "url": "https://stream.place/did:plc:3lrf6zdan6pmjgd2ohrnyl3q"
+            },
+            "uri": "at://did:plc:3lrf6zdan6pmjgd2ohrnyl3q/place.stream.livestream/3n3zsamomvzeo",
+            "viewerCount": {
+                "$type": "place.stream.livestream#viewerCount",
+                "count": 4
+            }
+        }
+    ]
+}

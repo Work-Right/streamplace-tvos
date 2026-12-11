@@ -1,1 +1,116 @@
-{"nodes":[],"edges":[]}
+{
+  "nodes": [
+    {
+      "id": 1,
+      "change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "node_type": "goal",
+      "title": "Native tvOS Streamplace app + iOS/iPadOS second-screen chat + test infra",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:08:57.228133-08:00",
+      "updated_at": "2026-12-10T17:08:57.228133-08:00",
+      "metadata_json": "{\"branch\":\"main\",\"confidence\":85,\"prompt\":\"fork streamplace/streamplace to Work-Right/streamplace and look at the eli/tvos-experiments branch, compare it against the default branch, and then build a full-fledged tvOS app for streamplace, with second-screen chat capabilities on an iOS or iPadOS device. Set up the infrastructure needed to test it include if we need to run our own streamplace node, etc.\"}"
+    },
+    {
+      "id": 2,
+      "change_id": "91fb65d4-f529-42e4-a095-5bdabdf2f3ca",
+      "node_type": "observation",
+      "title": "eli/tvos-experiments: RN app ported to react-native-tvos 0.81 + Expo 54, router rework, liquid glass; tvOS build 'not really yet'; 16 commits, 2382 behind next (base Jan 2026)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:08:57.240690-08:00",
+      "updated_at": "2026-12-10T17:08:57.240690-08:00",
+      "metadata_json": "{\"branch\":\"main\",\"confidence\":95}"
+    },
+    {
+      "id": 3,
+      "change_id": "dff298fb-12c0-4a22-ab01-af963e0783a1",
+      "node_type": "option",
+      "title": "Continue Eli's RN tvOS port (react-native-tvos)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:09:43.567344-08:00",
+      "updated_at": "2026-12-10T17:09:43.567344-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":40}"
+    },
+    {
+      "id": 4,
+      "change_id": "b1d8ad24-5ab9-439a-86d7-7c1de9f2e851",
+      "node_type": "option",
+      "title": "Native SwiftUI tvOS + iOS companion sharing a Swift package",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:09:43.581019-08:00",
+      "updated_at": "2026-12-10T17:09:43.581019-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":85}"
+    },
+    {
+      "id": 5,
+      "change_id": "7906ba49-3d8e-48d4-be86-1fb74a2c306d",
+      "node_type": "decision",
+      "title": "Go native SwiftUI: RN port is 2382 commits stale, still not building for tvOS, and depends on webrtc/firebase which lack tvOS support; AVPlayer+focus engine are first-class natively",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:09:45.819169-08:00",
+      "updated_at": "2026-12-10T17:09:45.819169-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":85}"
+    }
+  ],
+  "edges": [
+    {
+      "id": 1,
+      "from_node_id": 1,
+      "to_node_id": 2,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "91fb65d4-f529-42e4-a095-5bdabdf2f3ca",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "context from upstream branch",
+      "created_at": "2026-12-10T17:09:00.152866-08:00"
+    },
+    {
+      "id": 2,
+      "from_node_id": 1,
+      "to_node_id": 3,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "dff298fb-12c0-4a22-ab01-af963e0783a1",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-10T17:09:45.801922-08:00"
+    },
+    {
+      "id": 3,
+      "from_node_id": 1,
+      "to_node_id": 4,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "b1d8ad24-5ab9-439a-86d7-7c1de9f2e851",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-10T17:09:45.806972-08:00"
+    },
+    {
+      "id": 4,
+      "from_node_id": 3,
+      "to_node_id": 5,
+      "from_change_id": "dff298fb-12c0-4a22-ab01-af963e0783a1",
+      "to_change_id": "7906ba49-3d8e-48d4-be86-1fb74a2c306d",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected",
+      "created_at": "2026-12-10T17:09:47.427822-08:00"
+    },
+    {
+      "id": 5,
+      "from_node_id": 4,
+      "to_node_id": 5,
+      "from_change_id": "b1d8ad24-5ab9-439a-86d7-7c1de9f2e851",
+      "to_change_id": "7906ba49-3d8e-48d4-be86-1fb74a2c306d",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen",
+      "created_at": "2026-12-10T17:09:47.432899-08:00"
+    }
+  ]
+}
