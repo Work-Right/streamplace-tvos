@@ -41,7 +41,8 @@ public struct StreamplaceAPI: Sendable {
         if !s.contains("://") { s = "https://" + s }
         guard let url = URL(string: s), let scheme = url.scheme?.lowercased(),
               scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty,
-              url.path.isEmpty || url.path == "/" else {
+              url.path.isEmpty || url.path == "/",
+              url.query == nil, url.fragment == nil, url.user == nil, url.password == nil else {
             throw StreamplaceError.invalidNodeURL(input)
         }
         return url

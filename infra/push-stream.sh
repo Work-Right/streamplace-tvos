@@ -14,6 +14,8 @@ cd "$(dirname "$0")"
 mkdir -p data
 KEY_FILE=data/stream.key
 if [[ ! -s "$KEY_FILE" ]]; then
+  # Create the key file private from the start (no world-readable window).
+  ( umask 077; : > "$KEY_FILE" )
   python3 -I -c '
 import secrets
 A = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"

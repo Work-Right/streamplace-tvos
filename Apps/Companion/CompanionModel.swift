@@ -77,7 +77,8 @@ final class CompanionModel {
     // MARK: Chat
 
     func openChat(_ streamer: ProfileRef, nodeURL: URL? = nil) {
-        let node = nodeURL ?? self.nodeURL
+        // A TV-supplied node gets the same validation as one the user types.
+        let node = nodeURL.flatMap { try? StreamplaceAPI.normalizeNodeURL($0.absoluteString) } ?? self.nodeURL
         if chatTarget?.did == streamer.did, chatNodeURL == node, chatRoom != nil { return }
         chatRoom?.stop()
         let room = ChatRoom(streamer: streamer.did, api: StreamplaceAPI(nodeURL: node))
@@ -134,8 +135,9 @@ final class CompanionModel {
     /// Uses the TV's node once connected, so browsing matches what the TV can play.
     /// Read-only: sign-in stays pinned to `signInNodeURL`, which only Settings can change,
     /// so a paired TV can never steer the user's OAuth login to a node it controls.
-    func adoptTVNode(_ url: URL) {
-        guard url != nodeURL else { return }
+    func adoptTVNode(_ raw: URL) {
+        // Untrusted input from the TV: http(s) origin only, no path/query.
+        guard let url = try? StreamplaceAPI.normalizeNodeURL(raw.absoluteString), url != nodeURL else { return }
         nodeURL = url
         api = StreamplaceAPI(nodeURL: url)
         streams = []

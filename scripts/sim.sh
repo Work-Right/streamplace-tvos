@@ -68,7 +68,7 @@ hits = [(rt, d["udid"]) for rt, ds in devs.items() for d in ds if d["name"] == w
 print(sorted(hits)[-1][1] if hits else "")' "$want")"
   fi
   [[ -n "$id" ]] || { echo "no simulator named '$want' (xcrun simctl list devices)" >&2; exit 1; }
-  xcrun simctl bootstatus "$id" -b >/dev/null
+  (( dry )) || xcrun simctl bootstatus "$id" -b >/dev/null
   echo "$id"
 }
 
@@ -78,7 +78,7 @@ build_app() { # scheme udid [extra xcodebuild args…]
     -derivedDataPath "$DD" "$@" build -quiet
 }
 
-if (( build )); then xcodegen generate --quiet; fi
+if (( build )); then run xcodegen generate --quiet; fi
 
 if (( device )); then
   # Resolve a paired physical device: prints "<udid> <name>".
@@ -129,7 +129,7 @@ PY
     echo "using node $node (start it with: SP_BIND=0.0.0.0 infra/node.sh up)"
   fi
 else
-  open -a Simulator 2>/dev/null || open "$(xcode-select -p)/Applications/Simulator.app" 2>/dev/null || true
+  (( dry )) || open -a Simulator 2>/dev/null || open "$(xcode-select -p)/Applications/Simulator.app" 2>/dev/null || true
 fi
 
 node_args=()
@@ -168,20 +168,20 @@ fi
 if [[ $which != phone ]]; then
   tv=$(udid_for "$TV_SIM")
   (( build )) && build_app StreamplaceTV "$tv"
-  xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
+  run xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
   (( show_pairing )) && args+=(-SPShowPairing YES)
-  xcrun simctl terminate "$tv" "$TV_BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$tv" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
+  (( dry )) || xcrun simctl terminate "$tv" "$TV_BUNDLE_ID" 2>/dev/null || true
+  run xcrun simctl launch "$tv" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi
 
 if [[ $which != tv ]]; then
   phone=$(udid_for "$PHONE_SIM")
   (( build )) && build_app StreamplaceCompanion "$phone"
-  xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
+  run xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-  xcrun simctl terminate "$phone" "$COMPANION_BUNDLE_ID" 2>/dev/null || true
-  xcrun simctl launch "$phone" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
+  (( dry )) || xcrun simctl terminate "$phone" "$COMPANION_BUNDLE_ID" 2>/dev/null || true
+  run xcrun simctl launch "$phone" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi

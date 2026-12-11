@@ -163,6 +163,11 @@ struct ComposerTests {
         #expect(wrapped.first?.byteEnd == 21)
     }
 
+    @Test func signInRefusesCleartextNonLoopbackNodes() async {
+        let lan = OAuthClient(nodeURL: URL(string: "http://192.168.1.20:38080")!, appScheme: "place.stream.companion")
+        await #expect(throws: OAuthError.insecureNode) { _ = try await lan.beginLogin(handle: "me.test") }
+    }
+
     @Test func emailIsNotAMention() {
         #expect(ChatComposer.detect(in: "mail me@example.com").isEmpty)
     }

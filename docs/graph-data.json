@@ -373,6 +373,17 @@
       "created_at": "2026-12-10T21:46:04.603366-08:00",
       "updated_at": "2026-12-10T21:46:04.603366-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"5366517\",\"confidence\":90}"
+    },
+    {
+      "id": 35,
+      "change_id": "ae1b496b-6c94-4fdd-9688-a91858a9afa9",
+      "node_type": "action",
+      "title": "Upstream prep: TV name setting, per-dev bundle prefix, docs/UPSTREAMING.md",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T21:53:30.444355-08:00",
+      "updated_at": "2026-12-10T21:53:30.444355-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"d35e368\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -771,6 +782,17 @@
       "weight": 1.0,
       "rationale": "Hardware verification",
       "created_at": "2026-12-10T21:46:04.611848-08:00"
+    },
+    {
+      "id": 37,
+      "from_node_id": 1,
+      "to_node_id": 35,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "ae1b496b-6c94-4fdd-9688-a91858a9afa9",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Upstreaming prep",
+      "created_at": "2026-12-10T21:53:30.452714-08:00"
     }
   ]
 }

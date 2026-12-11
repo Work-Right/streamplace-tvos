@@ -38,6 +38,9 @@ case "${1:-up}" in
     fi
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     mkdir -p data
+    if [[ "$BIND" != "127.0.0.1" ]]; then
+      echo "warning: publishing on $BIND with wide-open ingest: any device that can reach this Mac can push streams (RTMP :1935) and use the node API. Stop it with: $0 down" >&2
+    fi
     oauth_env=()
     if [[ "$BIND" == "127.0.0.1" ]]; then
       # OAuth over plain HTTP: the node returns to http://127.0.0.1:38080/app-return/<bundle id>.

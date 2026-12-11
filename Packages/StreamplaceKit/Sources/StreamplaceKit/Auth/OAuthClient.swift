@@ -10,6 +10,7 @@ public enum OAuthError: Error, LocalizedError, Equatable {
     case authorizationDenied(String)
     case notSignedIn
     case sessionExpired
+    case insecureNode
 
     public var errorDescription: String? {
         switch self {
@@ -22,6 +23,7 @@ public enum OAuthError: Error, LocalizedError, Equatable {
         case .authorizationDenied(let s): s
         case .notSignedIn: "Sign in to chat."
         case .sessionExpired: "Your session expired. Sign in again to chat."
+        case .insecureNode: "Signing in needs a secure (https) Streamplace server. Choose stream.place, or another https server, in Settings."
         }
     }
 }
@@ -123,6 +125,9 @@ public struct OAuthClient: Sendable {
     public func beginLogin(handle rawHandle: String) async throws -> PendingAuthorization {
         let handle = rawHandle.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "@"))
         guard !handle.isEmpty else { throw OAuthError.authorizationDenied("Enter your handle, like alice.bsky.social.") }
+        // Tokens are bearer credentials: never run the OAuth exchange in cleartext
+        // except against this device's own loopback (local dev node).
+        guard nodeURL.scheme == "https" || isLoopback else { throw OAuthError.insecureNode }
 
         let meta: ServerMetadata = try await getJSON(nodeURL.appending(path: ".well-known/oauth-authorization-server"))
         var clientMetaURL = URLComponents(url: nodeURL.appending(path: "oauth/downstream/client-metadata.json"), resolvingAgainstBaseURL: false)!

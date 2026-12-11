@@ -1,5 +1,13 @@
 [
   {
+    "hash": "d35e368138023653673075a43868062aaeb75f1c",
+    "short_hash": "d35e368",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:53:21-08:00",
+    "message": "chore: regenerate Info.plists with bundle-ID-derived URL schemes\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 2
+  },
+  {
     "hash": "5366517b8288cfaf00ebc2e95797e2db25dad38c",
     "short_hash": "5366517",
     "author": "Bryan Guffey",

@@ -25,7 +25,7 @@ and accounts; a LAN link needs only Bonjour.
   framing has no such issues.)
 - **Pairing:** the TV shows a 6-digit code only while its pairing screen is
   open. The phone sends it in `hello`; the TV answers `welcome` with a random
-  256-bit token. Tokens are stored per `tvid` on the phone and per device on
+  192-bit token. Tokens are stored per `tvid` on the phone and per device on
   the TV.
 - **Reconnect:** challenge-response. The TV sends a nonce; the phone proves the
   token with `HMAC(token, "client|tvNonce|deviceID|clientNonce")`; the TV
@@ -39,9 +39,15 @@ and accounts; a LAN link needs only Bonjour.
 
 ## Consequences / threat model
 
-- The first pairing exchange is cleartext on the LAN: someone sniffing at that
-  moment could capture the token. This is accepted for a living-room device;
-  the code is short-lived and only valid while pairing is open.
+- The first pairing exchange is cleartext on the LAN, and the phone cannot
+  authenticate the TV on that first exchange (there is no shared secret yet).
+  An attacker on the LAN at that moment could sniff the token, or advertise an
+  impostor with the same name and `tvid`, relay the code the user types, and
+  become the phone's "paired TV". That controls what the phone *shows*
+  (now-playing, the node used for reads), never the user's credentials:
+  sign-in is pinned to the phone's Settings node and refuses cleartext
+  non-loopback servers. Accepted for a living-room device for now; the real
+  fix is a PAKE (e.g. SPAKE2) or TLS-PSK keyed from the code.
 - A LAN attacker can deliberately miss codes to close the pairing window (a
   nuisance DoS); the user reopens pairing. This is preferred over unbounded
   guessing.
