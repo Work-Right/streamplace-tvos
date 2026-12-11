@@ -172,7 +172,7 @@ public final class CompanionClient {
 
     private func updateDiscovered(_ tvs: [DiscoveredTV]) {
         discovered = tvs
-        CompanionLog.log("client: discovered \(tvs.map { "\($0.name)/\($0.tvID ?? "nil")" }) state=\(state)")
+        CompanionLog.log("client: discovered \(tvs.map { "\($0.name)/\($0.tvID ?? "nil")" }) state=\(state.logDescription)")
         reconnectToLastTV()
     }
 
@@ -271,8 +271,8 @@ public final class CompanionClient {
     }
 
     private func handle(_ event: CompanionConnection.Event, tv: DiscoveredTV, code: String?) {
-        if case .message(let m) = event { CompanionLog.log("client: recv \(m.kind) in state \(state)") }
-        else { CompanionLog.log("client: event \(event) in state \(state)") }
+        if case .message(let m) = event { CompanionLog.log("client: recv \(m.kind) in state \(state.logDescription)") }
+        else { CompanionLog.log("client: event \(event.logDescription) in state \(state.logDescription)") }
         switch event {
         case .ready:
             break // wait for the TV's challenge

@@ -241,7 +241,7 @@ public final class CompanionServer {
 
     private func handle(_ event: CompanionConnection.Event, from conn: CompanionConnection) {
         if case .message(let m) = event { CompanionLog.log("server: recv \(m.kind) from \(conn.remoteHost)") }
-        else { CompanionLog.log("server: event \(event) from \(conn.remoteHost)") }
+        else { CompanionLog.log("server: event \(event.logDescription) from \(conn.remoteHost)") }
         switch event {
         case .ready:
             if let nonce = pending[ObjectIdentifier(conn)]?.nonce {

@@ -1,5 +1,13 @@
 [
   {
+    "hash": "cdeb4c14ea5db0b0848401a7e29844d29e1bd437",
+    "short_hash": "cdeb4c1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:40:09-08:00",
+    "message": "fix(companion): browser failures no longer clobber pairing state\n\nOn hardware the Bonjour browser fails routinely (DefunctConnection after a\nnetwork change), and its handler overwrote the client state with \"Couldn't\nsearch for TVs\" in the middle of code entry, bouncing the user out of\npairing. Browser failures now restart the browser with backoff and only\nset a separate browseError (Local Network denied), shown while searching.\n\nAlso adds CompanionLog: secret-free link diagnostics to the unified log\nand, in DEBUG, to stderr for devicectl --console.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 8
+  },
+  {
     "hash": "fb94c86db9b5f6f923d77e12abf4ab2f909cae6c",
     "short_hash": "fb94c86",
     "author": "Bryan Guffey",

@@ -327,3 +327,16 @@ final class ConnHolder: @unchecked Sendable {
         #expect(a != CompanionServer.hostGroup("2001:db8:1:3::1"))
     }
 }
+
+@Suite struct CompanionLogRedactionTests {
+    @MainActor @Test func secretsNeverAppearInLogDescriptions() {
+        let welcome = CompanionMessage.Welcome(tvID: "tv1", tvName: "Den", nodeURL: URL(string: "https://stream.place")!, newToken: "SECRET-TOKEN", serverProof: "SECRET-PROOF")
+        let state = CompanionClient.State.connected(welcome)
+        let hello = CompanionMessage.Hello(deviceID: "d", deviceName: "iPhone", clientNonce: "n", pairingCode: "123456", proof: "SECRET-PROOF")
+        let lines = [state.logDescription, "\(welcome)", "\(hello)", CompanionMessage.welcome(welcome).kind, CompanionMessage.hello(hello).kind]
+        for line in lines {
+            #expect(!line.contains("SECRET"))
+            #expect(!line.contains("123456"))
+        }
+    }
+}
