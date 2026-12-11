@@ -111,6 +111,3 @@ logs/
 # staging when it matches. The DB backup in R2 is the off-machine copy.
 .chainlink/.cache/
 .chainlink/issues-export.json
-
-# Deciduous database (local)
-.deciduous/

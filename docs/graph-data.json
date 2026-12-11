@@ -153,6 +153,17 @@
       "created_at": "2026-12-10T17:56:03.870040-08:00",
       "updated_at": "2026-12-10T17:56:03.870040-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"0458354\",\"confidence\":85}"
+    },
+    {
+      "id": 15,
+      "change_id": "6918677e-ef8f-4d80-bf37-071d950d6938",
+      "node_type": "action",
+      "title": "Device signing: gitignored xcconfig Team ID + sim.sh --device using ASC key from 1Password",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T18:39:30.830288-08:00",
+      "updated_at": "2026-12-10T18:39:30.830288-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"e02e824\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -309,6 +320,17 @@
       "weight": 1.0,
       "rationale": "Security follow-up",
       "created_at": "2026-12-10T17:56:03.880968-08:00"
+    },
+    {
+      "id": 15,
+      "from_node_id": 1,
+      "to_node_id": 15,
+      "from_change_id": "654706ed-1d13-4f1d-93c9-a8557eead723",
+      "to_change_id": "6918677e-ef8f-4d80-bf37-071d950d6938",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Hardware testing",
+      "created_at": "2026-12-10T18:39:30.838258-08:00"
     }
   ]
 }

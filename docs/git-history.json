@@ -1,5 +1,13 @@
 [
   {
+    "hash": "e02e824f02652fb02d219df72c247121cb75021f",
+    "short_hash": "e02e824",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T18:39:19-08:00",
+    "message": "feat(signing): xcconfig-based Team ID and sim.sh --device for real hardware\n\n- Config/Signing.xcconfig (automatic signing) includes the gitignored\n  Config/Local.xcconfig holding DEVELOPMENT_TEAM; example file committed\n- scripts/sim.sh --device: finds paired Apple TV / iPhone via devicectl,\n  builds with -allowProvisioningUpdates authenticating with the App Store\n  Connect API key from 1Password (temp .p8, removed on exit), installs and\n  launches with devicectl; --local maps to the Mac's LAN address; --dry-run\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "0458354f71bf30e70cb89aaed021b99bb312d1f2",
     "short_hash": "0458354",
     "author": "Bryan Guffey",
