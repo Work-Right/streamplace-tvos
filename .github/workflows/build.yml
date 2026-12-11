@@ -1,0 +1,106 @@
+# Build and test on Apple platforms: the StreamplaceKit test suite, then both
+# apps compiled for the simulator.
+#
+# Adapted from the `ios` job in the upstream fork's build.yaml
+# (Work-Right/streamplace): same hosted `macos-26` runner and setup-xcode pin,
+# same cancel-superseded concurrency. Upstream's other workflows (Go, Docker,
+# Android, golangci-lint, the tangled.sh mirror, add-to-project for the
+# streamplace org board) don't apply to a native Swift repo and aren't ported.
+#
+# Runner, split like the template's review/semgrep workflows:
+# - private repo: the org's self-hosted macOS runners, one-shot Tart VMs on the
+#   Mac mini, started on demand (infra/gha-macos-runners/). Their image ships
+#   Xcode 27.2 and xcodegen. Each job gets a fresh VM, so there's no cache step.
+#   If the dispatcher is down, jobs queue until it's back: `runners.sh status`.
+# - public repo: GitHub-hosted `macos-26` with Xcode 26.6 (free for public repos).
+# Both skip draft PRs and changes outside the app and package sources.
+name: Build
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, synchronize, reopened]
+    paths:
+      - "Apps/**"
+      - "Packages/**"
+      - "Config/**"
+      - "project.yml"
+      - ".github/workflows/build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "Apps/**"
+      - "Packages/**"
+      - "Config/**"
+      - "project.yml"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: StreamplaceKit tests + simulator builds
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","macmini"]') || 'macos-26' }}
+    timeout-minutes: 40
+    env:
+      HOSTED: ${{ !github.event.repository.private }}
+      DD: ${{ github.workspace }}/build/dd
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      - name: Select Xcode (hosted)
+        if: env.HOSTED == 'true'
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "26.6"
+
+      - name: Install xcodegen (hosted)
+        if: env.HOSTED == 'true'
+        run: brew install xcodegen
+
+      - name: Cache SwiftPM and derived data (hosted)
+        if: env.HOSTED == 'true'
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            Packages/StreamplaceKit/.build
+            build/dd
+          key: apple-xcode26.6-${{ hashFiles('project.yml', 'Packages/StreamplaceKit/Package.swift') }}-${{ github.sha }}
+          restore-keys: |
+            apple-xcode26.6-${{ hashFiles('project.yml', 'Packages/StreamplaceKit/Package.swift') }}-
+            apple-xcode26.6-
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          xcodegen --version
+
+      - name: StreamplaceKit tests
+        working-directory: Packages/StreamplaceKit
+        run: swift test
+
+      - name: Generate Xcode project
+        run: xcodegen generate --quiet
+
+      # Generic simulator destinations: no booted simulator needed, and
+      # simulator builds don't sign, so no Team ID (Config/Local.xcconfig).
+      - name: Build tvOS app (simulator)
+        run: |
+          set -o pipefail
+          xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
+            -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build -quiet
+
+      - name: Build companion app (simulator)
+        run: |
+          set -o pipefail
+          xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceCompanion \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build -quiet
