@@ -134,7 +134,9 @@ already set. `cf` caches account details in `.cloudflare/` (gitignored).
 
 <!-- One paragraph: what does this project do, who is it for? -->
 
-TODO: describe streamplace-tvos.
+A native SwiftUI tvOS client for Streamplace (atproto live streaming) plus an
+iOS/iPadOS companion that pairs with the TV over the LAN for second-screen
+chat and remote control. See `README.md`.
 
 ## Architecture at a glance
 
@@ -143,7 +145,20 @@ TODO: describe streamplace-tvos.
   System diagram or short description of the moving parts.
 -->
 
-TODO: sketch the architecture.
+- `Packages/StreamplaceKit`: the shared Swift package (Swift 6 language mode).
+  - API: node XRPC, HLS URLs, chat WebSocket URLs.
+  - Chat: models, a pure `ChatState` reducer, and the `ChatRoom` socket.
+  - Composer: facets.
+  - OAuth through the node's oatproxy (PAR + PKCE + DPoP) and `AuthenticatedClient`.
+  - Companion protocol: Bonjour + length-prefixed TCP + HMAC pairing (ADR 0003).
+- `Apps/TV`: browse grid, AVPlayer, read-only chat overlay, pairing. Never
+  holds user credentials.
+- `Apps/Companion`: pairing and remote, chat, sign-in (Keychain).
+- `Apps/Shared`: UI shared by both apps.
+- `project.yml` is the xcodegen spec; the `.xcodeproj` is generated and gitignored.
+- `infra/node.sh` runs a local Streamplace node in Docker.
+- Upstream source for reference: `Work-Right/streamplace` (fork), cloned at
+  `~/Code/streamplace`. ADR 0002 explains why we didn't use the RN tvOS port.
 
 ## How to work on this
 
@@ -157,13 +172,16 @@ TODO: sketch the architecture.
 
 ```
 # Run tests
-TODO: cargo test  /  pnpm test  /  pytest
+cd Packages/StreamplaceKit && swift test
 
-# Run dev server
-TODO: cargo run  /  pnpm dev  /  python -m foo
+# Build + run both apps in simulators (regenerates the Xcode project)
+scripts/sim.sh [tv|phone|both] [--local] [--play-test] [--pair CODE]
+
+# Local Streamplace node
+infra/node.sh up|status|down      infra/push-stream.sh
 
 # Deploy
-TODO
+Not deployed: native apps; distribute via Xcode / TestFlight.
 ```
 
 ### Hot zones
@@ -174,7 +192,14 @@ TODO
   pricing logic, OAuth flows.
 -->
 
-TODO: list the parts of the codebase that need extra care.
+- `Companion/CompanionServer.swift` and `CompanionClient.swift`: pairing and
+  auth. Read ADR 0003 before changing them, and keep `CompanionTests` green;
+  those tests run over real sockets.
+- `Auth/`: DPoP nonce retry, refresh coalescing, Keychain session.
+- Companion sign-in must use `signInNodeURL` (Settings), never the
+  TV-advertised node.
+- `ChatModels.swift`: facets are untrusted input. Use `Facet.range(in:)` and
+  `safeLinkURL`, never raw byte offsets.
 
 ## Decision log
 
@@ -192,7 +217,17 @@ To capture a new decision: `/decision` (slash command).
   rustfmt the first time."
 -->
 
-TODO: drop hard-won lessons here as you go.
+- Network.framework WebSocket between NWListener/NWConnection aborted in
+  `.waiting`, so the companion protocol uses plain length-prefixed TCP. Treat
+  `.waiting` as non-fatal.
+- Swift Testing: `#expect(try …)` and some key paths in `#expect` don't
+  compile; bind to a `let` first.
+- `simctl openurl` can leave a system "Open in…?" prompt on the tvOS sim that
+  blocks input. Use the DEBUG launch arguments (README) instead.
+- The local node's test streams are `did:key` with no livestream record: they
+  play but aren't in `getLiveUsers`.
+- The `infra/` and `scripts/` shell scripts use `set -o pipefail`; avoid
+  `| head` in helpers whose output is captured (SIGPIPE → exit 141).
 
 <!-- deciduous:start -->
 ## Decision Graph Workflow
