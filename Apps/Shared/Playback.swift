@@ -31,7 +31,13 @@ final class PlaybackController {
         player.preventsDisplaySleepDuringVideoPlayback = true
         playingObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
             let playing = player.timeControlStatus == .playing
-            Task { @MainActor in self?.isPlaying = playing }
+            Task { @MainActor in
+                guard let self else { return }
+                self.isPlaying = playing
+                // A retried item that plays means the stream is back: drop a stale
+                // "offline"/"failed" so it doesn't sit over live video.
+                if playing, let problem = self.problem, problem != .ended { self.problem = nil }
+            }
         }
     }
 

@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build tvOS Streamplace app with iOS/iPadOS second-screen chat + test infra (#1)
 
 ### Fixed
+- Likes: don't treat a truncated getLikes scan as 'not liked' (#32)
 - Address PR-Agent findings on PR #4 (#31)
 - Fix /code-review findings on feat/ios-viewer (#30)
 - Companion chat UI: false 'New messages' pill covers last message; layout (#17)
