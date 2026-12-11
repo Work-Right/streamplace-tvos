@@ -57,6 +57,8 @@ public final class CompanionServer {
     public private(set) var connectedDevices: [ConnectedDevice] = []
     public private(set) var isAdvertising = false
     public private(set) var lastError: String?
+    /// Set when too many wrong codes closed the pairing window, so the TV can say why.
+    public private(set) var pairingClosedForAbuse = false
     /// Set when a code pairing succeeds, so the pairing screen can dismiss itself.
     public private(set) var lastPairedDevice: ConnectedDevice?
 
@@ -78,10 +80,16 @@ public final class CompanionServer {
     /// everyone else out of pairing.
     private var hostFailures: [String: (count: Int, lockedUntil: Date?)] = [:]
 
+    /// Misses across all peers during the current pairing window.
+    private(set) var failuresThisSession = 0
+
     /// Misses allowed per host before that host is locked out, and misses
     /// allowed against any one code before it rotates.
     static let maxFailedAttempts = 5
     static let lockoutSeconds: TimeInterval = 60
+    /// Total misses (all peers) that close the pairing window. With a 6-digit
+    /// code this caps an attacker at 20-in-a-million per window the user opens.
+    static let maxFailuresPerSession = 20
 
     /// Whether `host` is currently locked out of code pairing.
     public func isLockedOut(host: String, now: Date = Date()) -> Bool {
@@ -133,6 +141,9 @@ public final class CompanionServer {
     public func openPairing() {
         pairingCode = CompanionProtocol.makePairingCode()
         failuresOnCurrentCode = 0
+        failuresThisSession = 0
+        hostFailures.removeAll()
+        pairingClosedForAbuse = false
         lastPairedDevice = nil
         isPairingOpen = true
     }
@@ -140,6 +151,7 @@ public final class CompanionServer {
     /// Call when the pairing screen goes away.
     public func closePairing() {
         isPairingOpen = false
+        hostFailures.removeAll()
         pairingCode = CompanionProtocol.makePairingCode()
     }
 
@@ -274,6 +286,10 @@ public final class CompanionServer {
         admit(hello, conn: conn, welcome: .init(tvID: tvID, tvName: tvName, nodeURL: nodeURL, newToken: token, serverProof: nil))
     }
 
+    func resetHostFailuresForTesting() {
+        hostFailures.removeAll()
+    }
+
     private func recordFailure(host: String) {
         var entry = hostFailures[host] ?? (0, nil)
         entry.count += 1
@@ -281,6 +297,12 @@ public final class CompanionServer {
             entry = (0, Date().addingTimeInterval(Self.lockoutSeconds))
         }
         hostFailures[host] = entry
+        failuresThisSession += 1
+        if failuresThisSession >= Self.maxFailuresPerSession {
+            isPairingOpen = false
+            pairingClosedForAbuse = true
+            hostFailures.removeAll()
+        }
         // Cap the total guesses any single code can absorb, across all peers.
         failuresOnCurrentCode += 1
         if failuresOnCurrentCode >= Self.maxFailedAttempts {

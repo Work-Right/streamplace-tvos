@@ -10,7 +10,7 @@ import Foundation
 ///    `tvID` in the TXT record.
 /// 2. On connect, the TV sends `.challenge` with a fresh nonce.
 /// 3. The phone answers `.hello`, either with:
-///    - the 4-digit code shown on the TV's pairing screen (first time), or
+///    - the 6-digit code shown on the TV's pairing screen (first time), or
 ///    - `proof = HMAC(token, client|tvNonce|deviceID|clientNonce)`, using the
 ///      token the TV issued at pairing. The token itself never crosses the
 ///      wire again after pairing.
@@ -138,7 +138,7 @@ public enum CompanionProtocol {
     public static let version = 2
     public static let bonjourType = "_spcompanion._tcp"
     public static let txtTVIDKey = "tvid"
-    public static let pairingCodeLength = 4
+    public static let pairingCodeLength = 6
 
     /// Generates a numeric pairing code suitable for showing on a TV.
     public static func makePairingCode() -> String {

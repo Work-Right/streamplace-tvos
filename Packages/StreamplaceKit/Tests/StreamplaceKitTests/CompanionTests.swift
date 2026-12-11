@@ -92,7 +92,7 @@ struct CompanionProtocolTests {
 
     @Test func randomnessAndProofs() {
         let code = CompanionProtocol.makePairingCode()
-        #expect(code.count == 4)
+        #expect(code.count == 6)
         #expect(code.allSatisfy { $0.isNumber })
         #expect(CompanionProtocol.makeToken().count == 32)
         #expect(CompanionProtocol.makeToken() != CompanionProtocol.makeToken())
@@ -231,7 +231,7 @@ struct CompanionPairingTests {
         for _ in 0..<CompanionServer.maxFailedAttempts {
             let (c, inbox) = rawConnect(port: port)
             _ = try await inbox.challenge()
-            let guess = server.pairingCode == "0000" ? "1111" : "0000"
+            let guess = server.pairingCode == "000000" ? "111111" : "000000"
             c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: guess, proof: nil)))
             _ = try await inbox.waitFor { $0 == .rejected(reason: .incorrectCode) }
             c.cancel()
@@ -249,6 +249,29 @@ struct CompanionPairingTests {
         c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: server.pairingCode, proof: nil)))
         _ = try await inbox.waitFor { $0 == .rejected(reason: .lockedOut) }
         c.cancel()
+    }
+
+    @Test func globalCapClosesPairingWindow() async throws {
+        let (server, port) = try await startServer()
+        defer { server.stop() }
+        server.openPairing()
+        // Lockouts are per host and every connection here is from 127.0.0.1,
+        // so reopen pairing between bursts to simulate many hosts.
+        var sent = 0
+        while sent < CompanionServer.maxFailuresPerSession {
+            for _ in 0..<min(CompanionServer.maxFailedAttempts - 1, CompanionServer.maxFailuresPerSession - sent) {
+                let (c, inbox) = rawConnect(port: port)
+                _ = try await inbox.challenge()
+                c.send(.hello(.init(deviceID: "a", deviceName: "x", clientNonce: "n", pairingCode: server.pairingCode == "000000" ? "111111" : "000000", proof: nil)))
+                _ = try await inbox.waitFor { if case .rejected = $0 { true } else { false } }
+                c.cancel()
+                sent += 1
+            }
+            // Clear only the per-host state, not the session counter.
+            server.resetHostFailuresForTesting()
+        }
+        #expect(server.isPairingOpen == false)
+        #expect(server.pairingClosedForAbuse)
     }
 
     @Test func rejectionDoesNotEraseStoredToken() async throws {
