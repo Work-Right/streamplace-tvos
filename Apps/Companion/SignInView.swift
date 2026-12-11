@@ -80,6 +80,7 @@ struct SignInView: View {
 struct AccountTab: View {
     @Environment(CompanionModel.self) private var model
     @AppStorage("place.stream.lowLatency") private var lowLatency = true
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @State private var showSignIn = false
     @State private var custom = ""
     @State private var customError: String?
@@ -113,6 +114,14 @@ struct AccountTab: View {
 
                 if let me = model.me {
                     ChatColorSection(handle: me.handle)
+                }
+
+                Section("Appearance") {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 }
 
                 Section {

@@ -6,6 +6,7 @@ import SwiftUI
 struct CompanionApp: App {
     @State private var model = CompanionModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
 
     init() {
         // Video plays with the ringer switch on silent, and keeps going in
@@ -18,6 +19,7 @@ struct CompanionApp: App {
             RootView()
                 .environment(model)
                 .tint(Brand.accent)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -89,5 +91,30 @@ struct RootView: View {
             }
         }
         #endif
+    }
+}
+
+/// The app's light/dark setting (Account tab). `system` follows iOS.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    static let storageKey = "place.stream.appearance"
+
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .system: "Match System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
     }
 }
