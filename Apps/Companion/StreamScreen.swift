@@ -334,7 +334,8 @@ struct FollowButton: View {
 
     var body: some View {
         Group {
-            if model.me?.did == did {
+            // A handle (e.g. from a deep link) can't be followed until it resolves to a DID.
+            if model.me?.did == did || !did.hasPrefix("did:") {
                 EmptyView()
             } else if !model.isSignedIn {
                 Button("Follow") { showSignIn = true }

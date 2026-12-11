@@ -52,7 +52,7 @@ struct ChatPanel: View {
         var messageText: String {
             kind == .block
                 ? "You won't see their messages, and they can't interact with you on Bluesky."
-                : "They won't be able to send messages in this chat."
+                : "They won't be able to send messages in this chat. A ban is a Bluesky block from the streamer's account, so it applies across Bluesky too."
         }
     }
 

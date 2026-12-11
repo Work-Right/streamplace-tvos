@@ -146,6 +146,10 @@ struct SocialTests {
         await #expect(throws: StreamplaceError.invalidResponse) {
             try await client.unfollow(StrongRef(uri: "at://did:plc:me/place.stream.chat.message/x", cid: "c"))
         }
+        // Or a follow record from someone else's repo.
+        await #expect(throws: StreamplaceError.invalidResponse) {
+            try await client.unfollow(StrongRef(uri: "at://did:plc:other/app.bsky.graph.follow/3kf", cid: "c"))
+        }
     }
 
     @Test func parsesAtURIs() {

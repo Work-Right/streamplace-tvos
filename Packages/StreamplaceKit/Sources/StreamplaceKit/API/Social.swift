@@ -96,10 +96,10 @@ extension AuthenticatedClient {
 
     /// Removes a follow created by `follow(_:)` or found with `followRecord(viewer:subject:)`.
     public func unfollow(_ follow: StrongRef) async throws {
-        guard let rkey = AtURI(follow.uri)?.rkey, AtURI(follow.uri)?.collection == "app.bsky.graph.follow" else {
+        guard let uri = AtURI(follow.uri), uri.collection == "app.bsky.graph.follow", uri.repo == did else {
             throw StreamplaceError.invalidResponse
         }
-        try await deleteRecord(collection: "app.bsky.graph.follow", rkey: rkey)
+        try await deleteRecord(collection: "app.bsky.graph.follow", rkey: uri.rkey)
     }
 }
 

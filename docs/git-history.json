@@ -1,5 +1,13 @@
 [
   {
+    "hash": "afeda14be94ba1e593b5c11ed167aebea19dea6b",
+    "short_hash": "afeda14",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:24:57-08:00",
+    "message": "fix(ios): address /code-review findings on the viewer\n\n- WebRTC: each connection attempt owns its own peer and observer; a\n  cancelled run returns without counting a failure or closing the new\n  session. A brief `.disconnected` gets a 4 s grace before reconnecting.\n- Chat colour: read place.stream.chat.profile from the user's PDS\n  (resolved via PLC / did:web). The node proxy turns a missing record\n  into a 500, so colour could never be set; now only an explicit\n  RecordNotFound counts as missing, and nothing is overwritten after an\n  ambiguous read.\n- Follows: a follow changed in-app this session isn't overwritten by\n  stale index data, and toggles don't overlap.\n- Likes: page getLikes to find the viewer's like, reload on sign-in,\n  and re-check before liking when the state is unknown.\n- Videos grid: drop pages from a previous node/repo, ignore cancelled\n  requests, reset the loading guard on reload.\n- Moderation permissions follow the listRecords cursor.\n- Chat: show Connecting/Reconnecting; hide blocked users in the pinned\n  message and reply context.\n- PlaybackController.stop() removes its observers and clears the\n  previous problem.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
     "hash": "6589caaf59870f5431d405398031fb134742d35c",
     "short_hash": "6589caa",
     "author": "Bryan Guffey",
