@@ -65,6 +65,17 @@
       "created_at": "2026-12-10T17:13:36.447847-08:00",
       "updated_at": "2026-12-10T17:13:36.447847-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"2accdde\",\"confidence\":90}"
+    },
+    {
+      "id": 7,
+      "change_id": "8afaa022-b4c8-40ec-aa0d-3487203d040e",
+      "node_type": "action",
+      "title": "Hardened companion pairing: pairing window, code rotation+lockout, HMAC mutual challenge-response, tvID-keyed tokens",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T17:18:38.142838-08:00",
+      "updated_at": "2026-12-10T17:18:38.142838-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"efa7110\",\"confidence\":90}"
     }
   ],
   "edges": [

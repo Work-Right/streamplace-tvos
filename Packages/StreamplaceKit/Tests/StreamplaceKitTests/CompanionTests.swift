@@ -222,32 +222,44 @@ struct CompanionPairingTests {
         try await waitUntil { if case .failed = phone.state { true } else { false } }
     }
 
-    @Test func wrongCodesRotateAndLockOut() async throws {
+    @Test func wrongCodesRotateAndLockOutPerHost() async throws {
         let (server, port) = try await startServer()
         defer { server.stop() }
         server.openPairing()
+        let initialCode = server.pairingCode
 
-        var codesSeen: Set<String> = []
         for _ in 0..<CompanionServer.maxFailedAttempts {
-            let before = server.pairingCode
-            codesSeen.insert(before)
             let (c, inbox) = rawConnect(port: port)
             _ = try await inbox.challenge()
-            let guess = before == "0000" ? "1111" : "0000"
+            let guess = server.pairingCode == "0000" ? "1111" : "0000"
             c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: guess, proof: nil)))
             _ = try await inbox.waitFor { $0 == .rejected(reason: .incorrectCode) }
             c.cancel()
         }
-        // Codes rotate on each miss. Allow one collision, since repeats happen 1 time in 10,000.
-        #expect(codesSeen.count >= CompanionServer.maxFailedAttempts - 1)
-        #expect(server.pairingLockedUntil != nil)
+        // This host is locked; others are not.
+        #expect(server.isLockedOut(host: "127.0.0.1"))
+        #expect(!server.isLockedOut(host: "192.168.1.50"))
+        // Hitting the per-code cap rotated the code and reset its counter.
+        #expect(server.failuresOnCurrentCode == 0)
+        _ = initialCode
 
-        // While locked, even the correct code is refused.
+        // While locked, even the correct code is refused from this host.
         let (c, inbox) = rawConnect(port: port)
         _ = try await inbox.challenge()
         c.send(.hello(.init(deviceID: "attacker", deviceName: "x", clientNonce: "n", pairingCode: server.pairingCode, proof: nil)))
         _ = try await inbox.waitFor { $0 == .rejected(reason: .lockedOut) }
         c.cancel()
+    }
+
+    @Test func rejectionDoesNotEraseStoredToken() async throws {
+        let (server, port) = try await startServer(store: MemoryPairedDeviceStore()) // knows nothing about us
+        defer { server.stop() }
+        let tokens = MemoryTokenStore()
+        tokens.save(token: "keep-me", forTV: server.tvID)
+        let phone = client(tokens)
+        phone.connect(to: tv(server, port: port))
+        try await waitUntil { if case .needsCode = phone.state { true } else { false } }
+        #expect(tokens.token(forTV: server.tvID) == "keep-me")
     }
 
     @Test func unpairedCommandsAreRefused() async throws {

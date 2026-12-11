@@ -253,9 +253,9 @@ public final class CompanionClient {
             startHeartbeat()
 
         case .rejected(let reason):
-            if reason == .pairingRequired || reason == .notPaired, let id = handshake?.tvID {
-                tokens.removeToken(forTV: id)
-            }
+            // Never drop a stored token on an unauthenticated rejection: anything
+            // on the network can send one. A successful code pairing replaces
+            // the token; only `unpair()` deletes it.
             tearDown()
             switch reason {
             case .pairingRequired, .notPaired:

@@ -21,6 +21,12 @@ public final class CompanionConnection: @unchecked Sendable {
 
     public var endpoint: NWEndpoint { connection.endpoint }
 
+    /// The peer's host, used to rate-limit pairing per device.
+    public var remoteHost: String {
+        if case .hostPort(let host, _) = connection.endpoint { return "\(host)" }
+        return "\(connection.endpoint)"
+    }
+
     /// Wraps an already-created connection (e.g. one accepted by NWListener).
     public init(connection: NWConnection, queue: DispatchQueue = DispatchQueue(label: "place.stream.companion.conn")) {
         self.connection = connection

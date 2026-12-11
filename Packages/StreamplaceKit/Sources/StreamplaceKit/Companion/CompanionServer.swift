@@ -57,8 +57,6 @@ public final class CompanionServer {
     public private(set) var connectedDevices: [ConnectedDevice] = []
     public private(set) var isAdvertising = false
     public private(set) var lastError: String?
-    /// While this is set and in the future, code-based pairing is refused.
-    public private(set) var pairingLockedUntil: Date?
     /// Set when a code pairing succeeds, so the pairing screen can dismiss itself.
     public private(set) var lastPairedDevice: ConnectedDevice?
 
@@ -74,10 +72,22 @@ public final class CompanionServer {
     private var pending: [ObjectIdentifier: (conn: CompanionConnection, nonce: String)] = [:]
     private var authed: [String: CompanionConnection] = [:]
     private var nowPlaying: CompanionMessage.NowPlaying?
-    private var failedPairingAttempts = 0
+    /// Wrong guesses against the code currently on screen, from any peer.
+    private(set) var failuresOnCurrentCode = 0
+    /// Per-host failure counts and lockouts, so one noisy peer can't lock
+    /// everyone else out of pairing.
+    private var hostFailures: [String: (count: Int, lockedUntil: Date?)] = [:]
 
+    /// Misses allowed per host before that host is locked out, and misses
+    /// allowed against any one code before it rotates.
     static let maxFailedAttempts = 5
     static let lockoutSeconds: TimeInterval = 60
+
+    /// Whether `host` is currently locked out of code pairing.
+    public func isLockedOut(host: String, now: Date = Date()) -> Bool {
+        guard let until = hostFailures[host]?.lockedUntil else { return false }
+        return now < until
+    }
 
     public init(tvID: String, tvName: String, nodeURL: URL, store: PairedDeviceStore = UserDefaultsPairedDeviceStore()) {
         self.tvID = tvID
@@ -122,6 +132,7 @@ public final class CompanionServer {
     /// Call when the TV shows its pairing screen. Shows a fresh code.
     public func openPairing() {
         pairingCode = CompanionProtocol.makePairingCode()
+        failuresOnCurrentCode = 0
         lastPairedDevice = nil
         isPairingOpen = true
     }
@@ -242,30 +253,40 @@ public final class CompanionServer {
         guard let code = hello.pairingCode else {
             return conn.sendThenClose(.rejected(reason: .pairingRequired))
         }
-        if let until = pairingLockedUntil, Date() < until {
+        let host = conn.remoteHost
+        if isLockedOut(host: host) {
             return conn.sendThenClose(.rejected(reason: .lockedOut))
         }
         guard isPairingOpen else {
             return conn.sendThenClose(.rejected(reason: .pairingClosed))
         }
         guard CompanionProtocol.proofsMatch(code, pairingCode) else {
-            // Every wrong guess burns the code, so guesses can't pile up
-            // against one value. Repeated failures lock pairing for a while.
-            failedPairingAttempts += 1
-            pairingCode = CompanionProtocol.makePairingCode()
-            if failedPairingAttempts >= Self.maxFailedAttempts {
-                failedPairingAttempts = 0
-                pairingLockedUntil = Date().addingTimeInterval(Self.lockoutSeconds)
-            }
+            recordFailure(host: host)
             return conn.sendThenClose(.rejected(reason: .incorrectCode))
         }
-        failedPairingAttempts = 0
+        hostFailures.removeValue(forKey: host)
+        failuresOnCurrentCode = 0
         let token = CompanionProtocol.makeToken()
         store.save(token: token, for: hello.deviceID, name: hello.deviceName)
         lastPairedDevice = ConnectedDevice(id: hello.deviceID, name: hello.deviceName)
         isPairingOpen = false
         pairingCode = CompanionProtocol.makePairingCode()
         admit(hello, conn: conn, welcome: .init(tvID: tvID, tvName: tvName, nodeURL: nodeURL, newToken: token, serverProof: nil))
+    }
+
+    private func recordFailure(host: String) {
+        var entry = hostFailures[host] ?? (0, nil)
+        entry.count += 1
+        if entry.count >= Self.maxFailedAttempts {
+            entry = (0, Date().addingTimeInterval(Self.lockoutSeconds))
+        }
+        hostFailures[host] = entry
+        // Cap the total guesses any single code can absorb, across all peers.
+        failuresOnCurrentCode += 1
+        if failuresOnCurrentCode >= Self.maxFailedAttempts {
+            failuresOnCurrentCode = 0
+            pairingCode = CompanionProtocol.makePairingCode()
+        }
     }
 
     private func admit(_ hello: CompanionMessage.Hello, conn: CompanionConnection, welcome: CompanionMessage.Welcome) {

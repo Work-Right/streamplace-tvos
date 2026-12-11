@@ -1,5 +1,13 @@
 [
   {
+    "hash": "efa71100f402432da57e7244bd1487ae0daba509",
+    "short_hash": "efa7110",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:18:32-08:00",
+    "message": "fix(kit): harden companion pairing against brute force and impersonation\n\n- Codes are only accepted while the TV shows its pairing screen, rotate on\n  every wrong guess, and lock pairing for 60s after 5 misses.\n- Returning devices authenticate by HMAC challenge-response; the token\n  never crosses the wire after pairing. The TV proves possession back so\n  the phone won't trust an impostor squatting on the Bonjour name.\n- Tokens are keyed by the TV's stable ID (advertised in TXT), not its name.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "2accddeeefbdc794b4651d7d50264b8dbc4d89f8",
     "short_hash": "2accdde",
     "author": "Bryan Guffey",
