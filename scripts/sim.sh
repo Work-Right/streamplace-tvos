@@ -107,7 +107,7 @@ PY
     echo "set DEVELOPMENT_TEAM in Config/Local.xcconfig (see Config/Local.xcconfig.example)" >&2; exit 1
   fi
 
-  sign_args=(-allowProvisioningUpdates)
+  sign_args=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
   ASC_ITEM="${SP_ASC_OP_ITEM:-op://apikeys/ASC-key}"
   if command -v op >/dev/null && key_id="$(op read "$ASC_ITEM/key ID" 2>/dev/null)" \
      && issuer="$(op read "$ASC_ITEM/Issuer ID" 2>/dev/null)"; then
@@ -118,7 +118,7 @@ PY
       echo "provisioning with App Store Connect key $key_id (from 1Password)"
     fi
   fi
-  (( ${#sign_args[@]} > 1 )) || echo "provisioning with the Apple ID signed in to Xcode"
+  (( ${#sign_args[@]} > 2 )) || echo "provisioning with the Apple ID signed in to Xcode"
 
   # Loopback means nothing on a device: point it at this Mac's LAN address.
   if [[ $node == http://127.0.0.1:* ]]; then

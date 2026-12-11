@@ -66,7 +66,9 @@ scripts/sim.sh tv --device --dry-run    # show the commands without running them
 Provisioning uses the App Store Connect API key from 1Password
 (`SP_ASC_OP_ITEM`, default `op://apikeys/ASC-key`). The `.p8` is written to a
 private temp directory and deleted on exit. Without `op`, it falls back to
-the Apple ID signed in to Xcode. Choose devices with `TV_DEVICE` /
+the Apple ID signed in to Xcode. The first run on a new device also registers
+it in the developer account (`-allowProvisioningDeviceRegistration`; this
+uses one of the account's yearly device slots). Choose devices with `TV_DEVICE` /
 `PHONE_DEVICE`. Both apps ask for local-network permission the first time
 they pair.
 

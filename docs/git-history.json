@@ -1,5 +1,53 @@
 [
   {
+    "hash": "c46c24415ea4a3ede4f3ee7ca0088729737d7a83",
+    "short_hash": "c46c244",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T20:56:41-08:00",
+    "message": "docs: changelog for template sync and macOS runners\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 1
+  },
+  {
+    "hash": "023199abba1a79c5efc594ae5f7dc5cf2a9caeb2",
+    "short_hash": "023199a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T20:05:05-08:00",
+    "message": "fix(runners): disable guest sshd via launchctl; don't restart running VMs\n\nsystemsetup -setremotelogin needs Full Disk Access in the guest.\nstart_agent raced the async bootout (bootstrap error 5) and restarted\nVMs that were already running.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 2
+  },
+  {
+    "hash": "7c92494369a6620b7d1db8d75e7214ecb882ddbe",
+    "short_hash": "7c92494",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:40:16-08:00",
+    "message": "ci: self-hosted macOS runners in Tart VMs; private repos build there\n\nrunners.sh up|status|down manages two Tart macOS VMs on the Mac mini,\neach registering an org-level runner (labels macmini, tart). build.yml\nruns on them for private repos and on hosted macos-26 for public ones.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "f6f383d5edbe0592c02b779ce5884eb4cefa77b2",
+    "short_hash": "f6f383d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:34:39-08:00",
+    "message": "ci: build and test on macos-26, adapted from upstream's ios job\n\nRuns the StreamplaceKit suite and generic-simulator builds of both apps.\nUpstream's Go, Docker, Android, golangci-lint, tangled mirror and\nadd-to-project workflows don't apply to this repo and are not ported.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "fa93c5c7a75274ff33e8b3d5fba4815ff76613aa",
+    "short_hash": "fa93c5c",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:33:12-08:00",
+    "message": "chore: sync with project-template (gitignore, .deciduous/.gitkeep)\n\nDrops the '.deciduous/' line deciduous init appended, which also\nignored the template's .deciduous/.gitkeep.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "e02e824f02652fb02d219df72c247121cb75021f",
+    "short_hash": "e02e824",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T18:39:19-08:00",
+    "message": "feat(signing): xcconfig-based Team ID and sim.sh --device for real hardware\n\n- Config/Signing.xcconfig (automatic signing) includes the gitignored\n  Config/Local.xcconfig holding DEVELOPMENT_TEAM; example file committed\n- scripts/sim.sh --device: finds paired Apple TV / iPhone via devicectl,\n  builds with -allowProvisioningUpdates authenticating with the App Store\n  Connect API key from 1Password (temp .p8, removed on exit), installs and\n  launches with devicectl; --local maps to the Mac's LAN address; --dry-run\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "0458354f71bf30e70cb89aaed021b99bb312d1f2",
     "short_hash": "0458354",
     "author": "Bryan Guffey",
