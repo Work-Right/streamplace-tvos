@@ -35,8 +35,14 @@ Options considered:
   - the latest `place.stream.segment` has B-frames, which WebRTC can't carry
     (upstream forces HLS here too);
   - WebRTC failed twice for reasons other than "not live".
-- The audio session is set up as playback-only, so watching never asks for the
-  microphone.
+- Audio goes through our own output-only audio device
+  (`PlayoutOnlyAudioDevice`, a RemoteIO unit with input disabled) passed to
+  `RTCPeerConnectionFactory(…audioDevice:)`. WebRTC's default audio device opens
+  a voice-processing unit with the microphone enabled as soon as a remote audio
+  track plays, even on a receive-only connection. On hardware that is a
+  microphone access, and iOS kills an app without `NSMicrophoneUsageDescription`
+  (the simulator doesn't enforce this, so it only showed up on a device). A
+  viewer never needs the mic, so we neither declare it nor prompt for it.
 
 ## Consequences
 

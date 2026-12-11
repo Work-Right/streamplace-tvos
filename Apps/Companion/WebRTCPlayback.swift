@@ -25,17 +25,15 @@ final class WebRTCPlayback {
         return v
     }()
 
+    /// Output-only audio. WebRTC's default audio device enables the microphone
+    /// even for receive-only calls, which kills an app with no mic usage string.
+    private static let audioDevice = PlayoutOnlyAudioDevice()
+
     private static let factory: RTCPeerConnectionFactory = {
-        // Playback only: a playback session, so starting a stream never asks
-        // for the microphone and audio follows the ringer like other video.
-        let audio = RTCAudioSessionConfiguration.webRTC()
-        audio.category = AVAudioSession.Category.playback.rawValue
-        audio.mode = AVAudioSession.Mode.moviePlayback.rawValue
-        audio.categoryOptions = []
-        RTCAudioSessionConfiguration.setWebRTC(audio)
         RTCInitializeSSL()
         return RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(),
-                                        decoderFactory: RTCDefaultVideoDecoderFactory())
+                                        decoderFactory: RTCDefaultVideoDecoderFactory(),
+                                        audioDevice: audioDevice)
     }()
 
     /// One peer connection attempt. Each run of the loop owns its own, so a

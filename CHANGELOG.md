@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Security: don't adopt TV-advertised node for sign-in (#8)
 
 ### Added
+- iOS: Appearance setting (System / Light / Dark) (#37)
 - iOS viewer: WebRTC (WHEP) low-latency playback with HLS fallback (#29)
 - iOS viewer: chat report/block, mod actions (pin/hide/ban), chat name colour (#28)
 - iOS viewer: VOD list, video page with likes, past streams (#27)
