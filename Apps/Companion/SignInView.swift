@@ -110,6 +110,10 @@ struct AccountTab: View {
                     }
                 }
 
+                if let me = model.me {
+                    ChatColorSection(handle: me.handle)
+                }
+
                 Section {
                     ForEach(NodeSettings.presets, id: \.url) { preset in
                         Button {
@@ -145,6 +149,63 @@ struct AccountTab: View {
             }
             .navigationTitle("Account")
             .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
+        }
+    }
+}
+
+/// Pick the colour your name shows in chat (`place.stream.chat.profile`).
+struct ChatColorSection: View {
+    let handle: String
+    @Environment(CompanionModel.self) private var model
+    @State private var saving: RGB?
+    @State private var error: String?
+
+    var body: some View {
+        Section {
+            HStack {
+                Text("@\(handle)")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(model.chatColor?.color ?? .secondary)
+                Text("hello chat!")
+            }
+            .font(.subheadline)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 7), spacing: 10) {
+                ForEach(RGB.chatPalette, id: \.self) { rgb in
+                    Button { choose(rgb) } label: {
+                        Circle()
+                            .fill(rgb.color)
+                            .frame(height: 32)
+                            .overlay {
+                                if model.chatColor == rgb {
+                                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.white)
+                                } else if saving == rgb {
+                                    ProgressView().tint(.white)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Colour \(rgb.red), \(rgb.green), \(rgb.blue)")
+                    .accessibilityAddTraits(model.chatColor == rgb ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+            .disabled(saving != nil)
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+        } header: {
+            Text("Chat Name Colour")
+        }
+    }
+
+    private func choose(_ rgb: RGB) {
+        saving = rgb
+        Task {
+            defer { saving = nil }
+            do {
+                try await model.setChatColor(rgb)
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 }

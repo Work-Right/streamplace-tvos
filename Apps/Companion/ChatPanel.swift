@@ -12,6 +12,9 @@ struct ChatPanel: View {
     @State private var sending = false
     @State private var sendError: String?
     @State private var showSignIn = false
+    @State private var permissions = ChatPermissions()
+    @State private var reporting: ChatMessage?
+    @State private var confirming: Confirmation?
     /// Whether the reader is at (or within a few points of) the newest message.
     @State private var pinnedToBottom = true
     /// Messages that arrived while the reader was scrolled up.
@@ -22,6 +25,57 @@ struct ChatPanel: View {
         messages(room)
             .safeAreaInset(edge: .bottom) { composer }
             .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
+            .sheet(item: $reporting) { ReportSheet(message: $0).environment(model) }
+            .confirmationDialog(confirming?.title ?? "", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                                titleVisibility: .visible, presenting: confirming) { c in
+                Button(c.action, role: .destructive) { perform(c) }
+            } message: { c in
+                Text(c.messageText)
+            }
+            .task(id: "\(model.me?.did ?? "")|\(streamerDID ?? "")") {
+                permissions = await model.chatPermissions(streamer: streamerDID ?? "")
+            }
+    }
+
+    private var streamerDID: String? {
+        room.state.streamer?.did ?? (streamer.did.hasPrefix("did:") ? streamer.did : nil)
+    }
+
+    /// A destructive moderation action awaiting confirmation.
+    struct Confirmation: Identifiable {
+        enum Kind { case block, ban }
+        let kind: Kind
+        let message: ChatMessage
+        var id: String { "\(kind)-\(message.id)" }
+        var title: String { kind == .block ? "Block @\(message.author.handle)?" : "Ban @\(message.author.handle) from this chat?" }
+        var action: String { kind == .block ? "Block" : "Ban" }
+        var messageText: String {
+            kind == .block
+                ? "You won't see their messages, and they can't interact with you on Bluesky."
+                : "They won't be able to send messages in this chat."
+        }
+    }
+
+    private func perform(_ c: Confirmation) {
+        Task {
+            do {
+                switch c.kind {
+                case .block: try await model.block(c.message.author.did)
+                case .ban:
+                    guard let client = model.authClient, let streamerDID else { return }
+                    try await client.ban(c.message.author.did, in: streamerDID)
+                }
+            } catch {
+                sendError = error.localizedDescription
+            }
+        }
+    }
+
+    private func moderate(_ action: @escaping (AuthenticatedClient, String) async throws -> Void) {
+        guard let client = model.authClient, let streamerDID else { return }
+        Task {
+            do { try await action(client, streamerDID) } catch { sendError = error.localizedDescription }
+        }
     }
 
     private func messages(_ room: ChatRoom) -> some View {
@@ -42,7 +96,7 @@ struct ChatPanel: View {
                             .font(.footnote).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
-                    ForEach(room.messages) { message in
+                    ForEach(room.messages.filter { !model.blockedLocally.contains($0.author.did) }) { message in
                         ChatMessageRow(message: message)
                             .font(.subheadline)
                             .id(message.id)
@@ -119,6 +173,26 @@ struct ChatPanel: View {
                     do { try await model.delete(message) } catch { sendError = error.localizedDescription }
                 }
             } label: { Label("Delete", systemImage: "trash") }
+        } else if model.isSignedIn {
+            if permissions.canModerate {
+                Section("Moderate") {
+                    if permissions.canPin {
+                        Button { moderate { try await $0.pin(message.uri, in: $1) } } label: { Label("Pin Message", systemImage: "pin") }
+                    }
+                    if permissions.canHide {
+                        Button { moderate { try await $0.hide(message.uri, in: $1) } } label: { Label("Hide Message", systemImage: "eye.slash") }
+                    }
+                    if permissions.canBan, message.author.did != streamerDID {
+                        Button(role: .destructive) { confirming = Confirmation(kind: .ban, message: message) } label: {
+                            Label("Ban from Chat", systemImage: "nosign")
+                        }
+                    }
+                }
+            }
+            Button { reporting = message } label: { Label("Report…", systemImage: "exclamationmark.bubble") }
+            Button(role: .destructive) { confirming = Confirmation(kind: .block, message: message) } label: {
+                Label("Block @\(message.author.handle)", systemImage: "hand.raised")
+            }
         }
     }
 
@@ -196,6 +270,61 @@ struct ChatPanel: View {
                 sendError = OAuthError.sessionExpired.localizedDescription
             } catch {
                 sendError = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// Report a chat message to the node's moderators.
+struct ReportSheet: View {
+    let message: ChatMessage
+    @Environment(CompanionModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason = ReportReason.spam
+    @State private var details = ""
+    @State private var sending = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ChatMessageRow(message: message, avatarSize: 22, showReplyContext: false).font(.footnote)
+                }
+                Section("Reason") {
+                    Picker("Reason", selection: $reason) {
+                        ForEach(ReportReason.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                Section("Details (optional)") {
+                    TextField("Anything moderators should know", text: $details, axis: .vertical).lineLimit(2...5)
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Report Message")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send") { send() }.disabled(sending)
+                }
+            }
+        }
+    }
+
+    private func send() {
+        sending = true
+        Task {
+            defer { sending = false }
+            do {
+                try await model.report(message, reason: reason, details: details)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
             }
         }
     }

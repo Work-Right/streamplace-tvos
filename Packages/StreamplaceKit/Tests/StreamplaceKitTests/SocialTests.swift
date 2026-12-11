@@ -230,3 +230,101 @@ struct VideoTests {
         #expect(Self.requests.last?.url?.path == "/xrpc/com.atproto.repo.deleteRecord")
     }
 }
+
+@Suite("Chat moderation", .serialized)
+struct ModerationTests {
+    static let node = URL(string: "https://mod.test")!
+    static var requests: [URLRequest] { SocialMockURLProtocol.requests("mod.test") }
+
+    static func client(_ http: URLSession, did: String = "did:plc:me") throws -> AuthenticatedClient {
+        let session = OAuthSession(nodeURL: node, issuer: "https://issuer.test", clientID: "cid",
+                                   tokenEndpoint: node.appending(path: "oauth/token"), revocationEndpoint: nil,
+                                   did: did, handle: "me.test", accessToken: "at", refreshToken: "rt",
+                                   expiresAt: Date().addingTimeInterval(3600), dpopKey: DPoPKey().rawRepresentation, dpopNonce: "n")
+        return try AuthenticatedClient(session: session, store: MemorySessionStore(), http: http)
+    }
+
+    static func body(_ req: URLRequest?) throws -> [String: Any] {
+        let data = try #require(req?.httpBody)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func permissionsComeFromUnexpiredGrantsForThisViewer() async throws {
+        let http = SocialMockURLProtocol.install(host: "mod.test") { _ in
+            (200, Data(#"""
+            {"records":[
+              {"uri":"at://s/p/1","cid":"c","value":{"moderator":"did:plc:me","permissions":["hide"],"createdAt":"2026-01-01T00:00:00Z"}},
+              {"uri":"at://s/p/2","cid":"c","value":{"moderator":"did:plc:me","permissions":["ban"],"expirationTime":"2020-01-01T00:00:00Z"}},
+              {"uri":"at://s/p/3","cid":"c","value":{"moderator":"did:plc:other","permissions":["message.pin"]}},
+              {"uri":"at://s/p/4","cid":"c","value":{"garbage":true}}
+            ]}
+            """#.utf8))
+        }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http)
+        let perms = try await api.chatPermissions(viewer: "did:plc:me", streamer: "did:plc:s")
+        #expect(perms == ChatPermissions(canHide: true))
+        let req = try #require(Self.requests.last)
+        #expect(SocialMockURLProtocol.query(req)["collection"] == "place.stream.moderation.permission")
+
+        let own = try await api.chatPermissions(viewer: "did:plc:s", streamer: "did:plc:s")
+        #expect(own == .owner)
+    }
+
+    @Test func ownersWriteRecordsAndModsCallTheNode() async throws {
+        let http = SocialMockURLProtocol.install(host: "mod.test") { _ in
+            (200, Data(#"{"uri":"at://did:plc:me/x/1","cid":"c"}"#.utf8))
+        }
+        let owner = try Self.client(http, did: "did:plc:s")
+        try await owner.hide("at://did:plc:v/place.stream.chat.message/1", in: "did:plc:s")
+        #expect(Self.requests.last?.url?.path == "/xrpc/com.atproto.repo.createRecord")
+        let gate = try Self.body(Self.requests.last)
+        #expect(gate["collection"] as? String == "place.stream.chat.gate")
+        #expect((gate["record"] as? [String: Any])?["hiddenMessage"] as? String == "at://did:plc:v/place.stream.chat.message/1")
+
+        try await owner.ban("did:plc:v", in: "did:plc:s")
+        #expect(try Self.body(Self.requests.last)["collection"] as? String == "app.bsky.graph.block")
+
+        let mod = try Self.client(http, did: "did:plc:mod")
+        try await mod.hide("at://did:plc:v/place.stream.chat.message/1", in: "did:plc:s")
+        #expect(Self.requests.last?.url?.path == "/xrpc/place.stream.moderation.createGate")
+        let modBody = try Self.body(Self.requests.last)
+        #expect(modBody["streamer"] as? String == "did:plc:s")
+        #expect(modBody["messageUri"] as? String == "at://did:plc:v/place.stream.chat.message/1")
+
+        try await mod.pin("at://did:plc:v/place.stream.chat.message/1", in: "did:plc:s")
+        #expect(Self.requests.last?.url?.path == "/xrpc/place.stream.moderation.createPin")
+        try await mod.ban("did:plc:v", in: "did:plc:s")
+        #expect(Self.requests.last?.url?.path == "/xrpc/place.stream.moderation.createBlock")
+    }
+
+    @Test func reportSendsStrongRefSubject() async throws {
+        let http = SocialMockURLProtocol.install(host: "mod.test") { _ in (200, Data("{}".utf8)) }
+        let client = try Self.client(http)
+        try await client.report(StrongRef(uri: "at://did:plc:v/place.stream.chat.message/1", cid: "bafy"), reason: .spam, details: "  ")
+        let body = try Self.body(Self.requests.last)
+        #expect(Self.requests.last?.url?.path == "/xrpc/com.atproto.moderation.createReport")
+        #expect(body["reasonType"] as? String == "com.atproto.moderation.defs#reasonSpam")
+        #expect(body["reason"] == nil)
+        let subject = try #require(body["subject"] as? [String: Any])
+        #expect(subject["$type"] as? String == "com.atproto.repo.strongRef")
+        #expect(subject["cid"] as? String == "bafy")
+    }
+
+    @Test func chatColorKeepsOtherProfileFields() async throws {
+        let http = SocialMockURLProtocol.install(host: "mod.test") { _ in (200, Data("{}".utf8)) }
+        let client = try Self.client(http)
+        let existing: [String: Any] = [
+            "$type": "place.stream.chat.profile",
+            "badges": ["global": ["uri": "at://x/place.stream.badge.issuance/1", "cid": "c"]],
+            "color": ["red": 1, "green": 2, "blue": 3],
+        ]
+        try await client.setChatColor(RGB(red: 300, green: 128, blue: -5), existing: existing)
+        let body = try Self.body(Self.requests.last)
+        #expect(Self.requests.last?.url?.path == "/xrpc/com.atproto.repo.putRecord")
+        #expect(body["rkey"] as? String == "self")
+        let record = try #require(body["record"] as? [String: Any])
+        #expect(record["badges"] != nil)
+        let color = try #require(record["color"] as? [String: Int])
+        #expect(color == ["red": 255, "green": 128, "blue": 0])
+    }
+}

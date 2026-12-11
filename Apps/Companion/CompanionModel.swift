@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import StreamplaceKit
 import UIKit
 
@@ -97,6 +98,57 @@ final class CompanionModel {
         try await authClient.deleteRecord(collection: "place.stream.chat.message", rkey: String(rkey))
     }
 
+    // MARK: Chat profile
+
+    /// The signed-in user's chat name colour, once loaded.
+    private(set) var chatColor: RGB?
+
+    /// Loads the chat profile; like upstream, gives a new account a random
+    /// colour from the palette so their name isn't plain in chat.
+    func loadChatProfile() async {
+        guard let authClient else { return }
+        do {
+            if let record = try await api.chatProfileRecord(did: authClient.did) {
+                chatColor = RGB(record: record)
+            } else if let color = RGB.chatPalette.randomElement() {
+                try await authClient.setChatColor(color, existing: nil)
+                chatColor = color
+            }
+        } catch {
+            Logger(subsystem: "place.stream.companion", category: "account").error("Chat profile load failed: \(error.localizedDescription)")
+        }
+    }
+
+    func setChatColor(_ color: RGB) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        // Re-read so other fields (badges, labels) set elsewhere since load are kept.
+        let existing = try await api.chatProfileRecord(did: authClient.did)
+        try await authClient.setChatColor(color, existing: existing)
+        chatColor = color
+    }
+
+    // MARK: Safety
+
+    /// Accounts the viewer blocked this session; their messages are hidden
+    /// right away (the node only filters blocks made by the streamer).
+    private(set) var blockedLocally: Set<String> = []
+
+    func block(_ did: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        try await authClient.block(did)
+        blockedLocally.insert(did)
+    }
+
+    func report(_ message: ChatMessage, reason: ReportReason, details: String) async throws {
+        guard let authClient else { throw OAuthError.notSignedIn }
+        try await authClient.report(StrongRef(uri: message.uri, cid: message.cid), reason: reason, details: details)
+    }
+
+    func chatPermissions(streamer: String) async -> ChatPermissions {
+        guard let me = authClient?.did, streamer.hasPrefix("did:") else { return ChatPermissions() }
+        return (try? await api.chatPermissions(viewer: me, streamer: streamer)) ?? ChatPermissions()
+    }
+
     // MARK: Follows
 
     /// The viewer's follow record per streamer DID, once looked up. A key
@@ -191,6 +243,8 @@ final class CompanionModel {
         authClient = nil
         me = nil
         follows = [:]
+        blockedLocally = []
+        chatColor = nil
     }
 
     private func restoreSession() {
@@ -206,6 +260,7 @@ final class CompanionModel {
         } else {
             me = Author(did: did, handle: fallbackHandle ?? did)
         }
+        await loadChatProfile()
     }
 
     // MARK: Identity
