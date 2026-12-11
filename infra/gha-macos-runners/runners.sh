@@ -73,10 +73,20 @@ EOF
 
 start_agent() { # vm
   local vm=$1 plist="$AGENTS_DIR/$AGENT_PREFIX.$1.plist"
+  local target="gui/$UID/$AGENT_PREFIX.$vm" i
   agent_plist "$vm" >"$plist.tmp"
   plutil -lint -s "$plist.tmp"
+  if launchctl print "$target" >/dev/null 2>&1; then
+    # Already loaded: leave the running VM alone unless the plist changed.
+    if cmp -s "$plist.tmp" "$plist"; then rm -f "$plist.tmp"; return 0; fi
+    launchctl bootout "$target" 2>/dev/null || true
+    # bootout is asynchronous; bootstrapping before it finishes fails (error 5).
+    for i in $(seq 1 30); do
+      launchctl print "$target" >/dev/null 2>&1 || break
+      sleep 1
+    done
+  fi
   mv "$plist.tmp" "$plist"
-  launchctl bootout "gui/$UID/$AGENT_PREFIX.$vm" 2>/dev/null || true
   launchctl bootstrap "gui/$UID" "$plist"
 }
 

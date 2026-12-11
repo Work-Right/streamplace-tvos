@@ -10,8 +10,10 @@ set -euo pipefail
 
 # The host drives the VM through `tart exec` (guest agent), so the image's SSH
 # server with its default admin/admin login isn't needed: turn it off. The
-# image's admin has passwordless sudo.
-sudo -n systemsetup -f -setremotelogin off >/dev/null
+# image's admin has passwordless sudo. `systemsetup -setremotelogin off` would
+# need Full Disk Access; `launchctl disable` doesn't and persists across reboots.
+sudo -n launchctl disable system/com.openssh.sshd
+sudo -n launchctl bootout system/com.openssh.sshd 2>/dev/null || true
 
 export PATH="/opt/homebrew/bin:$PATH"
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
