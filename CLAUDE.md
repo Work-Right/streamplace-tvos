@@ -184,10 +184,10 @@ infra/node.sh up|status|down      infra/push-stream.sh
 Not deployed: native apps; distribute via Xcode / TestFlight.
 ```
 
-CI: `.github/workflows/build.yml` runs `swift test` and both simulator builds on
-hosted `macos-26` (Xcode 26.6, not the local 27.x), skipping drafts and
-docs-only changes. Avoid APIs newer than the runner's SDK until the image ships
-Xcode 27.
+CI: `.github/workflows/build.yml` runs `swift test` and both simulator builds,
+skipping drafts and docs-only changes. This private repo runs it on the org's
+self-hosted Tart macOS VMs (Xcode 27.2; `infra/gha-macos-runners/runners.sh status`);
+public repos fall back to hosted `macos-26` (Xcode 26.6).
 
 ### Hot zones
 

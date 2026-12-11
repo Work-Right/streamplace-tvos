@@ -1,5 +1,13 @@
 [
   {
+    "hash": "f6f383d5edbe0592c02b779ce5884eb4cefa77b2",
+    "short_hash": "f6f383d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:34:39-08:00",
+    "message": "ci: build and test on macos-26, adapted from upstream's ios job\n\nRuns the StreamplaceKit suite and generic-simulator builds of both apps.\nUpstream's Go, Docker, Android, golangci-lint, tangled mirror and\nadd-to-project workflows don't apply to this repo and are not ported.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "fa93c5c7a75274ff33e8b3d5fba4815ff76613aa",
     "short_hash": "fa93c5c",
     "author": "Bryan Guffey",

@@ -230,6 +230,17 @@
       "created_at": "2026-12-10T19:33:24.826609-08:00",
       "updated_at": "2026-12-10T19:33:24.826609-08:00",
       "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"fa93c5c\",\"confidence\":95}"
+    },
+    {
+      "id": 22,
+      "change_id": "fce0e18e-bb75-43b8-9f53-88bc93f227c7",
+      "node_type": "action",
+      "title": "Added build.yml: swift test + sim builds on macos-26",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:34:45.756203-08:00",
+      "updated_at": "2026-12-10T19:34:45.756203-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"f6f383d\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -474,6 +485,17 @@
       "weight": 1.0,
       "rationale": "template sync",
       "created_at": "2026-12-10T19:33:28.566198-08:00"
+    },
+    {
+      "id": 23,
+      "from_node_id": 20,
+      "to_node_id": 22,
+      "from_change_id": "52be03e1-4a5d-4344-b5b0-8772768faa69",
+      "to_change_id": "fce0e18e-bb75-43b8-9f53-88bc93f227c7",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implementation",
+      "created_at": "2026-12-10T19:34:47.608940-08:00"
     }
   ]
 }
