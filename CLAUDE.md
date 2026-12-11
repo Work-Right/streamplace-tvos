@@ -177,12 +177,18 @@ cd Packages/StreamplaceKit && swift test
 # Build + run both apps in simulators (regenerates the Xcode project)
 scripts/sim.sh [tv|phone|both] [--local] [--play-test] [--pair CODE]
 
+# Build, sign, install and launch on the paired Apple TV / iPhone
+scripts/sim.sh [tv|phone|both] --device
+
 # Local Streamplace node
 infra/node.sh up|status|down      infra/push-stream.sh
 
 # Deploy
-Not deployed: native apps; distribute via Xcode / TestFlight.
+Not deployed: native apps. Releases are Streamplace's to run.
 ```
+
+Full setup, device, local-node and CI guide: `docs/DEVELOPMENT.md` (its
+"Notes for agents" section covers the device-testing gotchas).
 
 CI: `.github/workflows/build.yml` runs `swift test` and both simulator builds,
 skipping drafts and docs-only changes. This private repo runs it on the org's
@@ -234,6 +240,9 @@ To capture a new decision: `/decision` (slash command).
   play but aren't in `getLiveUsers`.
 - The `infra/` and `scripts/` shell scripts use `set -o pipefail`; avoid
   `| head` in helpers whose output is captured (SIGPIPE → exit 141).
+- The simulator doesn't enforce privacy rules (e.g. microphone access without
+  a usage string); those crashes only appear on hardware. Test WebRTC and
+  anything touching protected resources with `scripts/sim.sh --device`.
 
 <!-- deciduous:start -->
 ## Decision Graph Workflow

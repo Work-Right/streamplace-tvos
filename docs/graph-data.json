@@ -560,6 +560,17 @@
       "created_at": "2026-12-10T23:41:05.942568-08:00",
       "updated_at": "2026-12-10T23:41:05.942568-08:00",
       "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"00bb904\",\"confidence\":90}"
+    },
+    {
+      "id": 52,
+      "change_id": "a5c781d4-276d-4fe0-866e-a9d196eda480",
+      "node_type": "outcome",
+      "title": "Phase 1 viewer merged (PR #4, a721c12) after device test",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-11T13:10:58.063595-08:00",
+      "updated_at": "2026-12-11T13:10:58.063595-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -1123,6 +1134,17 @@
       "weight": 1.0,
       "rationale": "PR-Agent fixes",
       "created_at": "2026-12-10T23:41:07.655078-08:00"
+    },
+    {
+      "id": 52,
+      "from_node_id": 38,
+      "to_node_id": 52,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "a5c781d4-276d-4fe0-866e-a9d196eda480",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Merged",
+      "created_at": "2026-12-11T13:10:58.193894-08:00"
     }
   ]
 }

@@ -23,22 +23,27 @@ your atproto account, and works as a remote.
 |---|---|
 | `Packages/StreamplaceKit` | Shared Swift package: node API client, chat models/reducer/socket, composer (facets), OAuth (PAR + PKCE + DPoP via the node), authenticated client, companion protocol (server + client). Unit tested. |
 | `Apps/TV` | tvOS app (SwiftUI): browse grid, player with chat overlay, pairing, settings. |
-| `Apps/Companion` | iOS/iPadOS app (SwiftUI, `NavigationSplitView`): TV pairing and remote, stream list, chat, sign-in. |
-| `Apps/Shared` | Brand, logo, chat row and node settings used by both apps. |
+| `Apps/Companion` | iOS/iPadOS viewer & companion (SwiftUI): live streams (WebRTC WHEP + HLS/PiP fallback), VODs, search, follows, chat & moderation, OAuth sign-in, TV pairing and remote. |
+| `Apps/Shared` | Brand, logo, chat row, playback controller, and node settings used by both apps. |
+| `Config/` | `Base.xcconfig` and `Local.xcconfig.example` for signing & bundle ID prefix. |
 | `project.yml` | xcodegen spec. The `.xcodeproj` is generated and not committed. |
-| `infra/` | Local Streamplace node in Docker and an RTMP test-stream pusher. |
-| `scripts/` | `sim.sh` (build and run in simulators), `make-icons.py` (icon assets). |
+| `infra/` | Local Streamplace node in Docker, RTMP test-stream pusher, and self-hosted macOS CI runners. |
+| `scripts/` | `sim.sh` (build and run in simulators or on devices), `make-icons.py` (icon assets), `install-hooks.sh`. |
+| `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, and local node workflows. |
 | `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
-| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model. |
+| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS. |
 
 ## Requirements
 
-Xcode 27.2 (tvOS/iOS 18+ deployment), [xcodegen](https://github.com/yonaskolb/XcodeGen),
+Xcode (tvOS/iOS 18+ deployment, Swift 6; CI uses Xcode 27.2 / 26.6), [xcodegen](https://github.com/yonaskolb/XcodeGen),
 and Docker for the local node. `rsvg-convert` only to regenerate icons.
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for complete setup, development, signing, and device instructions.
 
 ## Run it
 
 ```sh
+./scripts/install-hooks.sh           # once per clone (from primary checkout)
 xcodegen generate                    # creates Streamplace.xcodeproj
 scripts/sim.sh                       # build + launch TV and phone simulators against stream.place
 ```
@@ -77,7 +82,7 @@ they pair.
 ## Test
 
 ```sh
-cd Packages/StreamplaceKit && swift test          # 34 tests: chat, API, OAuth/DPoP, pairing over real sockets
+cd Packages/StreamplaceKit && swift test          # 64 offline tests (plus 1 live test gated by SP_LIVE_TESTS=1)
 SP_LIVE_TESTS=1 swift test --filter liveParAgainstStreamPlace   # hits stream.place (PAR request only)
 ```
 
