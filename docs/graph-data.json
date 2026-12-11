@@ -164,6 +164,72 @@
       "created_at": "2026-12-10T18:39:30.830288-08:00",
       "updated_at": "2026-12-10T18:39:30.830288-08:00",
       "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"e02e824\",\"confidence\":85}"
+    },
+    {
+      "id": 16,
+      "change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "node_type": "goal",
+      "title": "Align repo with project-template; adapt fork CI workflows",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.693758-08:00",
+      "updated_at": "2026-12-10T19:33:24.693758-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":90,\"prompt\":\"Make sure this repo is set up with our template. also, if there are any workflows we should adapt from the forked repo, we should do that too.\"}"
+    },
+    {
+      "id": 17,
+      "change_id": "1a6cd75f-ea50-465d-989a-3a48df32fe32",
+      "node_type": "option",
+      "title": "Hosted macos-26 runner: swift test + xcodegen sim builds (adapted from upstream ios job)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.711454-08:00",
+      "updated_at": "2026-12-10T19:33:24.711454-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":80}"
+    },
+    {
+      "id": 18,
+      "change_id": "a2f4a96b-026d-4e3d-aa81-0c9a32d2737f",
+      "node_type": "option",
+      "title": "Register a self-hosted macOS runner on the Mac mini",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.729072-08:00",
+      "updated_at": "2026-12-10T19:33:24.729072-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":50}"
+    },
+    {
+      "id": 19,
+      "change_id": "623810fa-2e89-42d9-a0ae-72e927909281",
+      "node_type": "option",
+      "title": "Port upstream Go/Docker/Android/tangled/add-to-project workflows",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.748086-08:00",
+      "updated_at": "2026-12-10T19:33:24.748086-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":5}"
+    },
+    {
+      "id": 20,
+      "change_id": "52be03e1-4a5d-4344-b5b0-8772768faa69",
+      "node_type": "decision",
+      "title": "Hosted macos-26 CI, path-filtered, drafts skipped; drop non-Apple upstream workflows",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.782820-08:00",
+      "updated_at": "2026-12-10T19:33:24.782820-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"confidence\":80}"
+    },
+    {
+      "id": 21,
+      "change_id": "c4ff0e9c-7547-425e-b0ce-f630871850b5",
+      "node_type": "action",
+      "title": "Synced template (.gitignore, .deciduous/.gitkeep)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T19:33:24.826609-08:00",
+      "updated_at": "2026-12-10T19:33:24.826609-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"fa93c5c\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -331,6 +397,83 @@
       "weight": 1.0,
       "rationale": "Hardware testing",
       "created_at": "2026-12-10T18:39:30.838258-08:00"
+    },
+    {
+      "id": 16,
+      "from_node_id": 17,
+      "to_node_id": 20,
+      "from_change_id": "1a6cd75f-ea50-465d-989a-3a48df32fe32",
+      "to_change_id": "52be03e1-4a5d-4344-b5b0-8772768faa69",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen: no host access needed, matches upstream ios job",
+      "created_at": "2026-12-10T19:33:24.790829-08:00"
+    },
+    {
+      "id": 17,
+      "from_node_id": 18,
+      "to_node_id": 20,
+      "from_change_id": "a2f4a96b-026d-4e3d-aa81-0c9a32d2737f",
+      "to_change_id": "52be03e1-4a5d-4344-b5b0-8772768faa69",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected for now: gives CI code exec on Bryan's Mac",
+      "created_at": "2026-12-10T19:33:24.797112-08:00"
+    },
+    {
+      "id": 18,
+      "from_node_id": 19,
+      "to_node_id": 20,
+      "from_change_id": "623810fa-2e89-42d9-a0ae-72e927909281",
+      "to_change_id": "52be03e1-4a5d-4344-b5b0-8772768faa69",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: upstream is a Go/RN monorepo; none apply",
+      "created_at": "2026-12-10T19:33:24.803185-08:00"
+    },
+    {
+      "id": 19,
+      "from_node_id": 16,
+      "to_node_id": 17,
+      "from_change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "to_change_id": "1a6cd75f-ea50-465d-989a-3a48df32fe32",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "approach",
+      "created_at": "2026-12-10T19:33:28.529303-08:00"
+    },
+    {
+      "id": 20,
+      "from_node_id": 16,
+      "to_node_id": 18,
+      "from_change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "to_change_id": "a2f4a96b-026d-4e3d-aa81-0c9a32d2737f",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "approach",
+      "created_at": "2026-12-10T19:33:28.535317-08:00"
+    },
+    {
+      "id": 21,
+      "from_node_id": 16,
+      "to_node_id": 19,
+      "from_change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "to_change_id": "623810fa-2e89-42d9-a0ae-72e927909281",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "approach",
+      "created_at": "2026-12-10T19:33:28.541915-08:00"
+    },
+    {
+      "id": 22,
+      "from_node_id": 16,
+      "to_node_id": 21,
+      "from_change_id": "01adee18-58d1-4fbe-8d69-f9dd57dee2e6",
+      "to_change_id": "c4ff0e9c-7547-425e-b0ce-f630871850b5",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "template sync",
+      "created_at": "2026-12-10T19:33:28.566198-08:00"
     }
   ]
 }

@@ -1,5 +1,13 @@
 [
   {
+    "hash": "fa93c5c7a75274ff33e8b3d5fba4815ff76613aa",
+    "short_hash": "fa93c5c",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:33:12-08:00",
+    "message": "chore: sync with project-template (gitignore, .deciduous/.gitkeep)\n\nDrops the '.deciduous/' line deciduous init appended, which also\nignored the template's .deciduous/.gitkeep.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "e02e824f02652fb02d219df72c247121cb75021f",
     "short_hash": "e02e824",
     "author": "Bryan Guffey",
