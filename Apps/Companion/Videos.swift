@@ -20,6 +20,8 @@ struct VideoGrid: View {
     @State private var loading = false
     @State private var error: String?
     @State private var reachedEnd = false
+    /// Bumped on every reset so a page from the previous node or repo is dropped.
+    @State private var generation = 0
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 16)], spacing: 20) {
@@ -42,19 +44,24 @@ struct VideoGrid: View {
             }
         }
         .task(id: "\(model.nodeURL)|\(repo ?? "")") {
+            generation += 1
             videos = []
             cursor = nil
             reachedEnd = false
+            loading = false
+            error = nil
             await loadMore()
         }
     }
 
     private func loadMore() async {
         guard !loading, !reachedEnd else { return }
+        let gen = generation
         loading = true
-        defer { loading = false }
+        defer { if gen == generation { loading = false } }
         do {
             let page = try await model.api.videos(repo: repo, cursor: cursor)
+            guard gen == generation else { return }
             let known = Set(videos.map(\.id))
             videos += page.videos.filter { !known.contains($0.id) }
             cursor = page.cursor
@@ -62,8 +69,9 @@ struct VideoGrid: View {
             error = nil
             await model.loadAvatars(page.videos.map(\.author.did))
         } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
         } catch {
-            self.error = error.localizedDescription
+            if gen == generation { self.error = error.localizedDescription }
         }
     }
 }
@@ -156,6 +164,9 @@ struct VideoScreen: View {
     @State private var player = AVPlayer()
     @State private var likeCount: Int?
     @State private var myLike: StrongRef?
+    /// Whether `myLike` reflects the server for the current account; until it
+    /// does, liking re-checks first so it can't create a second like.
+    @State private var likesKnown = false
     @State private var liking = false
     @State private var showSignIn = false
     @State private var error: String?
@@ -204,14 +215,17 @@ struct VideoScreen: View {
             let item = AVPlayerItem(url: model.api.videoPlaylistURL(uri: video.uri))
             player.replaceCurrentItem(with: item)
             player.play()
-            async let avatars: Void = model.loadAvatars([video.author.did])
-            async let likes: Void = loadLikes()
-            _ = await (avatars, likes)
+            await model.loadAvatars([video.author.did])
             // Surface a playback failure instead of leaving a black box.
             for await status in item.publisher(for: \.status).values where status == .failed {
                 error = item.error?.localizedDescription ?? "This video can't be played."
                 break
             }
+        }
+        .task(id: "\(video.uri)|\(model.me?.did ?? "")") {
+            likesKnown = false
+            myLike = nil
+            await loadLikes()
         }
         .onDisappear { player.pause() }
     }
@@ -242,9 +256,12 @@ struct VideoScreen: View {
     }
 
     private func loadLikes() async {
-        guard let result = try? await model.api.likes(subject: video.uri, viewer: model.me?.did) else { return }
+        let viewer = model.me?.did
+        guard let result = try? await model.api.likes(subject: video.uri, viewer: viewer),
+              !liking, viewer == model.me?.did else { return }
         likeCount = result.count
         myLike = result.mine
+        likesKnown = viewer != nil
     }
 
     private func toggleLike() async {
@@ -252,6 +269,14 @@ struct VideoScreen: View {
         liking = true
         defer { liking = false }
         do {
+            if !likesKnown {
+                let result = try await model.api.likes(subject: video.uri, viewer: client.did)
+                likeCount = result.count
+                myLike = result.mine
+                likesKnown = true
+                // Already liked elsewhere: show it rather than flipping it.
+                if result.mine != nil { return }
+            }
             if let mine = myLike {
                 try await client.unlike(mine)
                 myLike = nil

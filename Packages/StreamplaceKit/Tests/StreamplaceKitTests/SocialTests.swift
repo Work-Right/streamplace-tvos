@@ -212,6 +212,18 @@ struct VideoTests {
         #expect(anon.mine == nil)
     }
 
+    @Test func pagesLikesToFindTheViewers() async throws {
+        let http = SocialMockURLProtocol.install(host: "videos.test") { req in
+            SocialMockURLProtocol.query(req)["cursor"] == "p2"
+                ? (200, Data(#"{"subject":"at://s","count":0,"likes":[{"uri":"at://did:plc:me/place.stream.like/9","cid":"c9","author":{"did":"did:plc:me","handle":"me"},"record":{},"indexedAt":"t"}]}"#.utf8))
+                : (200, Data(#"{"subject":"at://s","count":150,"cursor":"p2","likes":[{"uri":"at://did:plc:x/place.stream.like/1","cid":"c1","author":{"did":"did:plc:x","handle":"x"},"record":{},"indexedAt":"t"}]}"#.utf8))
+        }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http)
+        let result = try await api.likes(subject: "at://s", viewer: "did:plc:me")
+        #expect(result.count == 150)
+        #expect(result.mine?.uri == "at://did:plc:me/place.stream.like/9")
+    }
+
     @Test func unlikeOnlyDeletesYourOwnLikeRecords() async throws {
         let http = SocialMockURLProtocol.install(host: "videos.test") { _ in (200, Data("{}".utf8)) }
         let session = OAuthSession(nodeURL: Self.node, issuer: "https://issuer.test", clientID: "cid",
@@ -268,6 +280,43 @@ struct ModerationTests {
 
         let own = try await api.chatPermissions(viewer: "did:plc:s", streamer: "did:plc:s")
         #expect(own == .owner)
+    }
+
+    @Test func permissionsFollowTheCursor() async throws {
+        let http = SocialMockURLProtocol.install(host: "mod.test") { req in
+            let page2 = SocialMockURLProtocol.query(req)["cursor"] == "p2"
+            let body = page2
+                ? #"{"records":[{"uri":"at://s/p/2","cid":"c","value":{"moderator":"did:plc:me","permissions":["ban"]}}]}"#
+                : #"{"cursor":"p2","records":[{"uri":"at://s/p/1","cid":"c","value":{"moderator":"did:plc:me","permissions":["hide"]}}]}"#
+            return (200, Data(body.utf8))
+        }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http)
+        let perms = try await api.chatPermissions(viewer: "did:plc:me", streamer: "did:plc:s")
+        #expect(perms == ChatPermissions(canBan: true, canHide: true))
+        #expect(Self.requests.count == 2)
+    }
+
+    @Test func chatProfileIsReadFromThePDS() async throws {
+        let plc = SocialMockURLProtocol.install(host: "plc.test") { _ in
+            (200, Data(##"{"id":"did:plc:me","service":[{"id":"#atproto_pds","type":"AtprotoPersonalDataServer","serviceEndpoint":"https://pds.test"}]}"##.utf8))
+        }
+        func pds(_ status: Int, _ body: String) {
+            _ = SocialMockURLProtocol.install(host: "pds.test") { _ in (status, Data(body.utf8)) }
+        }
+        pds(200, #"{"uri":"at://did:plc:me/place.stream.chat.profile/self","value":{"color":{"red":1,"green":2,"blue":3}}}"#)
+        let api = StreamplaceAPI(nodeURL: Self.node, session: plc, plcDirectory: URL(string: "https://plc.test")!)
+        let record = try await api.chatProfileRecord(did: "did:plc:me")
+        let color = try #require(record?["color"] as? [String: Any])
+        #expect(color["red"] as? Int == 1)
+        #expect(SocialMockURLProtocol.requests("plc.test").last?.url?.path == "/did:plc:me")
+
+        pds(400, #"{"error":"RecordNotFound"}"#)
+        let missing = try await api.chatProfileRecord(did: "did:plc:me")
+        #expect(missing == nil)
+
+        // Anything other than an explicit RecordNotFound must not read as "no record".
+        pds(500, #"{"message":"upstream failed"}"#)
+        await #expect(throws: StreamplaceError.self) { _ = try await api.chatProfileRecord(did: "did:plc:me") }
     }
 
     @Test func ownersWriteRecordsAndModsCallTheNode() async throws {

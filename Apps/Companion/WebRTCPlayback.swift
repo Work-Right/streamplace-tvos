@@ -38,16 +38,24 @@ final class WebRTCPlayback {
                                         decoderFactory: RTCDefaultVideoDecoderFactory())
     }()
 
-    private var peer: RTCPeerConnection?
-    private var observer: PeerObserver?
+    /// One peer connection attempt. Each run of the loop owns its own, so a
+    /// cancelled run can only ever close what it created.
+    private final class Session {
+        let peer: RTCPeerConnection
+        let observer: PeerObserver
+        init(peer: RTCPeerConnection, observer: PeerObserver) {
+            self.peer = peer
+            self.observer = observer
+        }
+    }
+
+    private var current: Session?
     private var videoTrack: RTCVideoTrack?
     private var task: Task<Void, Never>?
-    private var failures = 0
 
     func start(api: StreamplaceAPI, streamer: String) {
         stop()
         gaveUp = false
-        failures = 0
         problem = nil
         task = Task { [weak self] in await self?.run(api: api, streamer: streamer) }
     }
@@ -55,7 +63,7 @@ final class WebRTCPlayback {
     func stop() {
         task?.cancel()
         task = nil
-        teardown()
+        if let current { close(current) }
         isPlaying = false
     }
 
@@ -67,48 +75,68 @@ final class WebRTCPlayback {
     // MARK: Connection loop
 
     private func run(api: StreamplaceAPI, streamer: String) async {
+        var failures = 0
         while !Task.isCancelled {
+            var session: Session?
             do {
-                try await connect(api: api, streamer: streamer)
-                // Stay here until the connection drops or the task is cancelled.
-                await waitUntilDisconnected()
-                if Task.isCancelled { return }
+                let s = try makeSession()
+                session = s
+                try await connect(s, api: api, streamer: streamer)
+                failures = 0
                 problem = nil
+                isPlaying = true
+                // Stay here until the connection fails for good or the task is cancelled.
+                await s.observer.waitForDisconnect()
                 isPlaying = false
-            } catch StreamplaceError.notLive {
-                problem = .offline
-            } catch is CancellationError {
-                return
             } catch {
-                failures += 1
-                if failures >= 2 {
-                    // Let the caller switch to HLS rather than retrying forever.
-                    gaveUp = true
-                    problem = .failed(error.localizedDescription)
-                    teardown()
+                // A cancelled run (restart, leaving the screen) must not touch
+                // shared state: the new run owns it now.
+                if Task.isCancelled {
+                    if let session { close(session) }
                     return
                 }
+                switch error {
+                case StreamplaceError.notLive:
+                    problem = .offline
+                default:
+                    failures += 1
+                    if failures >= 2 {
+                        // Let the caller switch to HLS rather than retrying forever.
+                        gaveUp = true
+                        problem = .failed(error.localizedDescription)
+                        if let session { close(session) }
+                        return
+                    }
+                }
             }
-            teardown()
+            if let session { close(session) }
+            if Task.isCancelled { return }
             try? await Task.sleep(for: .seconds(5))
         }
     }
 
-    private func connect(api: StreamplaceAPI, streamer: String) async throws {
+    private func makeSession() throws -> Session {
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
         config.bundlePolicy = .maxBundle
         config.iceServers = [RTCIceServer(urlStrings: ["stun:stun.l.google.com:19302"])]
         let observer = PeerObserver()
-        observer.onTrack = { [weak self] track in self?.attach(track) }
         guard let peer = Self.factory.peerConnection(with: config,
                                                      constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil),
                                                      delegate: observer) else {
             throw StreamplaceError.invalidResponse
         }
-        self.peer = peer
-        self.observer = observer
+        let session = Session(peer: peer, observer: observer)
+        observer.onTrack = { [weak self, weak session] track in
+            guard let self, let session, self.current === session else { return }
+            self.attach(track)
+        }
+        current = session
+        return session
+    }
 
+    private func connect(_ session: Session, api: StreamplaceAPI, streamer: String) async throws {
+        let peer = session.peer
         let recvOnly = RTCRtpTransceiverInit()
         recvOnly.direction = .recvOnly
         peer.addTransceiver(of: .video, init: recvOnly)
@@ -116,7 +144,7 @@ final class WebRTCPlayback {
 
         let offer = try await peer.offer(for: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil))
         try await peer.setLocalDescription(offer)
-        await observer.waitForGathering(timeout: .seconds(1))
+        await session.observer.waitForGathering(timeout: .seconds(1))
         try Task.checkCancellation()
 
         guard let local = peer.localDescription?.sdp else { throw StreamplaceError.invalidResponse }
@@ -126,18 +154,13 @@ final class WebRTCPlayback {
         try await peer.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: answer))
 
         // Attach the video track from the transceiver (didAdd may not fire for recvonly).
-        for t in peer.transceivers where t.mediaType == .video {
-            if let track = t.receiver.track as? RTCVideoTrack { attach(track) }
+        if current === session {
+            for t in peer.transceivers where t.mediaType == .video {
+                if let track = t.receiver.track as? RTCVideoTrack { attach(track) }
+            }
         }
-        try await observer.waitForConnected(timeout: .seconds(10))
-        failures = 0
-        problem = nil
-        isPlaying = true
-    }
-
-    private func waitUntilDisconnected() async {
-        guard let observer else { return }
-        await observer.waitForDisconnect()
+        try await session.observer.waitForConnected(timeout: .seconds(10))
+        try Task.checkCancellation()
     }
 
     private func attach(_ track: RTCMediaStreamTrack) {
@@ -147,13 +170,16 @@ final class WebRTCPlayback {
         video.add(videoView)
     }
 
-    private func teardown() {
-        videoTrack?.remove(videoView)
-        videoTrack = nil
-        observer?.cancelAll()
-        peer?.close()
-        peer = nil
-        observer = nil
+    /// Closes one session. Only detaches the shared video view if that
+    /// session is still the current one.
+    private func close(_ session: Session) {
+        session.observer.cancelAll()
+        session.peer.close()
+        if current === session {
+            videoTrack?.remove(videoView)
+            videoTrack = nil
+            current = nil
+        }
     }
 }
 
@@ -167,6 +193,8 @@ private final class PeerObserver: NSObject, RTCPeerConnectionDelegate, @unchecke
     @MainActor private var gatherWaiters: [CheckedContinuation<Void, Never>] = []
     @MainActor private var connectWaiters: [CheckedContinuation<Void, Error>] = []
     @MainActor private var disconnectWaiters: [CheckedContinuation<Void, Never>] = []
+    /// `.disconnected` often recovers by itself; only give up if it lasts.
+    @MainActor private var graceTimer: Task<Void, Never>?
 
     @MainActor func waitForGathering(timeout: Duration) async {
         if gathered { return }
@@ -195,6 +223,7 @@ private final class PeerObserver: NSObject, RTCPeerConnectionDelegate, @unchecke
     }
 
     @MainActor func cancelAll() {
+        graceTimer?.cancel()
         finishGathering()
         failConnect()
         markDisconnected()
@@ -236,8 +265,20 @@ private final class PeerObserver: NSObject, RTCPeerConnectionDelegate, @unchecke
     func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCPeerConnectionState) {
         Task { @MainActor in
             switch newState {
-            case .connected: self.markConnected()
-            case .failed, .disconnected, .closed: self.markDisconnected()
+            case .connected:
+                self.graceTimer?.cancel()
+                self.markConnected()
+            case .disconnected where self.connected:
+                self.graceTimer?.cancel()
+                // Holds the observer for at most the grace period; cancelAll() ends it sooner.
+                self.graceTimer = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled else { return }
+                    self.markDisconnected()
+                }
+            case .failed, .closed, .disconnected:
+                self.graceTimer?.cancel()
+                self.markDisconnected()
             default: break
             }
         }

@@ -154,14 +154,20 @@ final class CompanionModel {
     /// The viewer's follow record per streamer DID, once looked up. A key
     /// with a nil value means "checked: not following".
     private(set) var follows: [String: StrongRef?] = [:]
+    /// Follows changed from this app this session. The public index lags
+    /// behind, so a fresh read must not overwrite what we know we just did.
+    private var followsChangedLocally: Set<String> = []
+    private var followsInFlight: Set<String> = []
 
     /// Looks up whether the signed-in viewer follows `did` (public endpoint).
     func loadFollow(_ did: String) async {
         guard let me = authClient?.did, me != did else { return }
         // On a network error the state stays unknown and the button stays hidden.
         // (`try?` would flatten "not following" and "failed" into the same nil.)
+        guard !followsChangedLocally.contains(did), !followsInFlight.contains(did) else { return }
         do {
             let ref = try await api.followRecord(viewer: me, subject: did)
+            guard authClient?.did == me, !followsChangedLocally.contains(did), !followsInFlight.contains(did) else { return }
             follows[did] = .some(ref)
         } catch {}
     }
@@ -173,6 +179,9 @@ final class CompanionModel {
 
     func toggleFollow(_ did: String) async throws {
         guard let authClient else { throw OAuthError.notSignedIn }
+        guard !followsInFlight.contains(did) else { return }
+        followsInFlight.insert(did)
+        defer { followsInFlight.remove(did) }
         if let existing = follows[did] ?? nil {
             follows[did] = .some(nil)
             do { try await authClient.unfollow(existing) } catch { follows[did] = .some(existing); throw error }
@@ -180,6 +189,7 @@ final class CompanionModel {
             let ref = try await authClient.follow(did)
             follows[did] = .some(ref)
         }
+        followsChangedLocally.insert(did)
     }
 
     // MARK: Browsing
@@ -243,6 +253,7 @@ final class CompanionModel {
         authClient = nil
         me = nil
         follows = [:]
+        followsChangedLocally = []
         blockedLocally = []
         chatColor = nil
     }

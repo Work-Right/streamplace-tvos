@@ -78,11 +78,30 @@ struct ChatPanel: View {
         }
     }
 
+    private func connectionBanner(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.mini)
+            Text(text)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     private func messages(_ room: ChatRoom) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    if let pinned = room.state.pinned {
+                    switch room.connection {
+                    case .connecting:
+                        connectionBanner("Connecting…")
+                    case .reconnecting:
+                        connectionBanner("Reconnecting…")
+                    case .live, .stopped:
+                        EmptyView()
+                    }
+                    if let pinned = room.state.pinned, !model.blockedLocally.contains(pinned.author.did) {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "pin.fill").foregroundStyle(Brand.accent)
                             ChatMessageRow(message: pinned, avatarSize: 22, showReplyContext: false)
@@ -97,7 +116,9 @@ struct ChatPanel: View {
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
                     ForEach(room.messages.filter { !model.blockedLocally.contains($0.author.did) }) { message in
-                        ChatMessageRow(message: message)
+                        // A blocked author's text stays hidden when quoted as reply context too.
+                        ChatMessageRow(message: message,
+                                       showReplyContext: !model.blockedLocally.contains(message.replyTo?.author.did ?? ""))
                             .font(.subheadline)
                             .id(message.id)
                             .contextMenu { menu(for: message) }

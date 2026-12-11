@@ -60,6 +60,7 @@ extension StreamplaceAPI {
         struct Response: Decodable {
             struct Item: Decodable { let value: ModerationPermission? }
             let records: [Item]
+            let cursor: String?
 
             init(from decoder: Decoder) throws {
                 // Skip records that don't decode instead of failing the whole list.
@@ -70,16 +71,23 @@ extension StreamplaceAPI {
                     if let item = try? items.decode(Item.self) { out.append(item) } else { _ = try? items.decode(Skip.self) }
                 }
                 records = out
+                cursor = try c.decodeIfPresent(String.self, forKey: .cursor)
             }
-            enum CodingKeys: String, CodingKey { case records }
+            enum CodingKeys: String, CodingKey { case records, cursor }
             struct Skip: Decodable {}
         }
-        let r: Response = try await xrpc("com.atproto.repo.listRecords", query: [
-            "repo": streamer,
-            "collection": "place.stream.moderation.permission",
-            "limit": "100",
-        ])
-        return r.records.compactMap(\.value)
+        var all: [ModerationPermission] = []
+        var cursor: String?
+        // A few pages is plenty; a streamer with more grants than that is not a real case.
+        for _ in 0..<5 {
+            var query = ["repo": streamer, "collection": "place.stream.moderation.permission", "limit": "100"]
+            if let cursor { query["cursor"] = cursor }
+            let r: Response = try await xrpc("com.atproto.repo.listRecords", query: query)
+            all += r.records.compactMap(\.value)
+            guard let next = r.cursor, !next.isEmpty, next != cursor else { break }
+            cursor = next
+        }
+        return all
     }
 
     /// What `viewer` may do in `streamer`'s chat.
@@ -91,8 +99,13 @@ extension StreamplaceAPI {
     }
 
     /// A user's raw `place.stream.chat.profile/self` record, or nil if they have none.
+    ///
+    /// Read from the user's own PDS: the node's proxy turns a missing record
+    /// into an opaque 500, and "missing" must be certain before a fresh
+    /// record is written over it. Returns nil only on `RecordNotFound`.
     public func chatProfileRecord(did: String) async throws -> [String: Any]? {
-        var comps = URLComponents(url: nodeURL.appending(path: "xrpc/com.atproto.repo.getRecord"), resolvingAgainstBaseURL: false)!
+        let pds = try await pdsURL(for: did)
+        var comps = URLComponents(url: pds.appending(path: "xrpc/com.atproto.repo.getRecord"), resolvingAgainstBaseURL: false)!
         comps.queryItems = [
             URLQueryItem(name: "repo", value: did),
             URLQueryItem(name: "collection", value: "place.stream.chat.profile"),
@@ -101,13 +114,43 @@ extension StreamplaceAPI {
         var req = URLRequest(url: comps.url!)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: req)
-        if let http = response as? HTTPURLResponse, http.statusCode == 400 || http.statusCode == 404 {
+        if let http = response as? HTTPURLResponse, http.statusCode == 400 {
             struct E: Decodable { let error: String? }
-            if (try? JSONDecoder().decode(E.self, from: data))?.error == "RecordNotFound" || http.statusCode == 404 { return nil }
+            if (try? JSONDecoder().decode(E.self, from: data))?.error == "RecordNotFound" { return nil }
         }
         try Self.check(response, data: data)
-        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw StreamplaceError.invalidResponse }
-        return obj["value"] as? [String: Any]
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = obj["value"] as? [String: Any] else { throw StreamplaceError.invalidResponse }
+        return value
+    }
+
+    /// The PDS hosting a DID's repo, from its DID document (`did:plc` via the
+    /// PLC directory, `did:web` via `/.well-known/did.json`).
+    public func pdsURL(for did: String) async throws -> URL {
+        let docURL: URL
+        if did.hasPrefix("did:plc:"), did.dropFirst(8).allSatisfy({ $0.isLetter || $0.isNumber }) {
+            docURL = plcDirectory.appending(path: did)
+        } else if did.hasPrefix("did:web:"), let host = String(did.dropFirst(8)).removingPercentEncoding,
+                  !host.contains("/"), let url = URL(string: "https://\(host)/.well-known/did.json") {
+            docURL = url
+        } else {
+            throw StreamplaceError.invalidResponse
+        }
+        var req = URLRequest(url: docURL)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await session.data(for: req)
+        try Self.check(response, data: data)
+        struct Doc: Decodable {
+            struct Service: Decodable { let id: String; let type: String?; let serviceEndpoint: String }
+            let service: [Service]?
+        }
+        guard let doc = try? JSONDecoder().decode(Doc.self, from: data),
+              let service = doc.service?.first(where: { $0.id == "#atproto_pds" || $0.id.hasSuffix("#atproto_pds") }),
+              let url = URL(string: service.serviceEndpoint),
+              url.scheme == "https" || url.scheme == "http", url.host != nil else {
+            throw StreamplaceError.invalidResponse
+        }
+        return url
     }
 }
 

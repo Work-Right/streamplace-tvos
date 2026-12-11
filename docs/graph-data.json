@@ -516,6 +516,28 @@
       "created_at": "2026-12-10T23:11:49.218450-08:00",
       "updated_at": "2026-12-10T23:11:49.218450-08:00",
       "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":75}"
+    },
+    {
+      "id": 48,
+      "change_id": "d5f1eac5-75f1-49f4-8b9c-0fcc0eb5dfb5",
+      "node_type": "action",
+      "title": "WebRTC WHEP playback + HLS fallback",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:15:42.309076-08:00",
+      "updated_at": "2026-12-10T23:15:42.309076-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"6589caa\",\"confidence\":85}"
+    },
+    {
+      "id": 49,
+      "change_id": "cea691fc-a129-4c42-b73b-65075d176a6f",
+      "node_type": "outcome",
+      "title": "WebRTC plays live streams in iOS sim (no AVPlayer, no mic prompt)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:15:42.334259-08:00",
+      "updated_at": "2026-12-10T23:15:42.334259-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -1035,6 +1057,28 @@
       "weight": 1.0,
       "rationale": "chosen: newest Google build, standard RTC names; LiveKit build is the fallback if tvOS low-latency is wanted later",
       "created_at": "2026-12-10T23:11:49.225576-08:00"
+    },
+    {
+      "id": 48,
+      "from_node_id": 47,
+      "to_node_id": 48,
+      "from_change_id": "60a98820-1f49-4fb8-8b31-faa9cc3ae105",
+      "to_change_id": "d5f1eac5-75f1-49f4-8b9c-0fcc0eb5dfb5",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implements decision",
+      "created_at": "2026-12-10T23:15:42.316644-08:00"
+    },
+    {
+      "id": 49,
+      "from_node_id": 48,
+      "to_node_id": 49,
+      "from_change_id": "d5f1eac5-75f1-49f4-8b9c-0fcc0eb5dfb5",
+      "to_change_id": "cea691fc-a129-4c42-b73b-65075d176a6f",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "verified in sim",
+      "created_at": "2026-12-10T23:15:42.341472-08:00"
     }
   ]
 }

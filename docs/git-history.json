@@ -1,5 +1,13 @@
 [
   {
+    "hash": "6589caaf59870f5431d405398031fb134742d35c",
+    "short_hash": "6589caa",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:15:31-08:00",
+    "message": "feat(ios): low-latency WebRTC playback with HLS fallback (ADR 0004)\n\nLive streams now play over WebRTC by default, like upstream: a recvonly\noffer (1 video + 1 audio), ICE gathered (≤1 s, no trickle), AV1 stripped\nand Opus stereo forced, POSTed to place.stream.playback.whep. Offline\nstreamers retry every 5 s. HLS is used when the viewer turns Low Latency\noff (it keeps PiP), when segments carry B-frames, or after two WebRTC\nfailures. Playback-only audio session, so no microphone prompt.\n\n- StreamplaceKit: whepAnswer/whepURL, SDP.removingCodec/forcingOpusStereo,\n  ChatEvent.segment(hasBFrames:), ChatState renditions + segmentHasBFrames.\n  Still no third-party dependencies.\n- iOS target: stasel/WebRTC 158.0.0 (exact).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 13
+  },
+  {
     "hash": "de24b4af519227036685d8604161348d2aa6acfc",
     "short_hash": "de24b4a",
     "author": "Bryan Guffey",

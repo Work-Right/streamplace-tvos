@@ -50,9 +50,17 @@ final class PlaybackController {
 
     func stop() {
         retryTask?.cancel()
+        retryTask = nil
         statusObservation = nil
+        if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
+        if let stallObserver { NotificationCenter.default.removeObserver(stallObserver) }
+        failObserver = nil
+        stallObserver = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
+        // A stale "offline"/"failed" from the stopped item shouldn't show over
+        // whatever plays next (e.g. after switching to WebRTC).
+        problem = nil
     }
 
     func markEnded() {

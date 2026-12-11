@@ -79,10 +79,24 @@ extension StreamplaceAPI {
 
     /// The like count for a video, plus `viewer`'s own like if it's among the
     /// first `scan` likes (the endpoint has no "did I like this" parameter).
-    public func likes(subject: String, viewer: String?, scan: Int = 100) async throws -> (count: Int, mine: StrongRef?) {
-        let page: LikesPage = try await xrpc("place.stream.getLikes", query: ["subject": subject, "limit": String(min(max(scan, 1), 100))])
-        let mine = viewer.flatMap { me in page.likes?.first { $0.author.did == me } }
-        return (page.count, mine.map { StrongRef(uri: $0.uri, cid: $0.cid) })
+    public func likes(subject: String, viewer: String?, maxPages: Int = 10) async throws -> (count: Int, mine: StrongRef?) {
+        var cursor: String?
+        var count = 0
+        // The count comes with the first page; keep paging only to find the
+        // viewer's own like, so a popular video doesn't invite a second one.
+        for pageIndex in 0..<max(maxPages, 1) {
+            var query = ["subject": subject, "limit": "100"]
+            if let cursor { query["cursor"] = cursor }
+            let page: LikesPage = try await xrpc("place.stream.getLikes", query: query)
+            if pageIndex == 0 { count = page.count }
+            guard let viewer else { break }
+            if let mine = page.likes?.first(where: { $0.author.did == viewer }) {
+                return (count, StrongRef(uri: mine.uri, cid: mine.cid))
+            }
+            guard let next = page.cursor, !next.isEmpty, next != cursor, !(page.likes ?? []).isEmpty else { break }
+            cursor = next
+        }
+        return (count, nil)
     }
 }
 
