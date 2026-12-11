@@ -194,3 +194,21 @@ extension Data {
             .replacingOccurrences(of: "=", with: "")
     }
 }
+
+extension CompanionMessage {
+    /// A short, secret-free description for logs (never includes codes, tokens or proofs).
+    var kind: String {
+        switch self {
+        case .hello: "hello"
+        case .play: "play"
+        case .stop: "stop"
+        case .setChatOverlay(let v): "setChatOverlay(\(v))"
+        case .ping: "ping"
+        case .challenge: "challenge"
+        case .welcome(let w): "welcome(newToken=\(w.newToken != nil), serverProof=\(w.serverProof != nil))"
+        case .rejected(let r): "rejected(\(r.rawValue))"
+        case .nowPlaying: "nowPlaying"
+        case .pong: "pong"
+        }
+    }
+}

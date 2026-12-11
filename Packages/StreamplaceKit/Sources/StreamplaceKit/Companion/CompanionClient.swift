@@ -54,6 +54,9 @@ public final class CompanionClient {
     }
 
     public private(set) var discovered: [DiscoveredTV] = []
+    /// Why discovery isn't working (e.g. Local Network access denied). Separate
+    /// from `state`, so a browser hiccup never interrupts pairing or a session.
+    public private(set) var browseError: String?
     public private(set) var state: State = .idle
     public private(set) var nowPlaying: CompanionMessage.NowPlaying?
 
@@ -62,6 +65,8 @@ public final class CompanionClient {
     private let tokens: CompanionTokenStore
     private let defaults: UserDefaults
     private var browser: NWBrowser?
+    private var browserRestart: Task<Void, Never>?
+    private var browserFailures = 0
     private var connection: CompanionConnection?
     private var target: DiscoveredTV?
     private var heartbeat: Task<Void, Never>?
@@ -105,12 +110,10 @@ public final class CompanionClient {
             }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             Task { @MainActor in self?.updateDiscovered(tvs) }
         }
-        browser.stateUpdateHandler = { [weak self] state in
-            if case .failed(let error) = state {
-                Task { @MainActor in
-                    self?.state = .failed("Couldn't search for TVs (\(error.localizedDescription)). Check that Local Network access is on for Streamplace Remote in Settings.")
-                    self?.browser = nil
-                }
+        browser.stateUpdateHandler = { [weak self, weak browser] newState in
+            Task { @MainActor in
+                guard let self, let browser, browser === self.browser else { return }
+                self.browserStateChanged(newState)
             }
         }
         browser.start(queue: .main)
@@ -118,8 +121,48 @@ public final class CompanionClient {
     }
 
     public func stopBrowsing() {
+        browserRestart?.cancel()
+        browserRestart = nil
         browser?.cancel()
         browser = nil
+    }
+
+    private func browserStateChanged(_ newState: NWBrowser.State) {
+        CompanionLog.log("client: browser \(newState)")
+        switch newState {
+        case .ready:
+            browserFailures = 0
+            browseError = nil
+        case .waiting(let error):
+            // Local Network access denied (or not yet granted) shows up here.
+            if Self.isPolicyDenied(error) {
+                browseError = "Allow Local Network access for Streamplace Remote in Settings to find your TV."
+            }
+        case .failed(let error):
+            // Browsers die routinely (DefunctConnection after a network change or
+            // suspension). Restart quietly with backoff; never touch `state`, which
+            // may be mid-pairing.
+            browser?.cancel()
+            browser = nil
+            if Self.isPolicyDenied(error) {
+                browseError = "Allow Local Network access for Streamplace Remote in Settings to find your TV."
+            }
+            let delay = min(30.0, Double(1 << min(browserFailures, 5)))
+            browserFailures += 1
+            browserRestart?.cancel()
+            browserRestart = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, !Task.isCancelled, self.browser == nil else { return }
+                self.startBrowsing()
+            }
+        default:
+            break
+        }
+    }
+
+    private static func isPolicyDenied(_ error: NWError) -> Bool {
+        if case .dns(let code) = error { return code == -65570 } // kDNSServiceErr_PolicyDenied
+        return false
     }
 
     public func isPaired(_ tv: DiscoveredTV) -> Bool {
@@ -129,6 +172,7 @@ public final class CompanionClient {
 
     private func updateDiscovered(_ tvs: [DiscoveredTV]) {
         discovered = tvs
+        CompanionLog.log("client: discovered \(tvs.map { "\($0.name)/\($0.tvID ?? "nil")" }) state=\(state.logDescription)")
         reconnectToLastTV()
     }
 
@@ -161,6 +205,7 @@ public final class CompanionClient {
     // MARK: Connection
 
     public func connect(to tv: DiscoveredTV, code: String? = nil) {
+        CompanionLog.log("client: connect to \(tv.name) tvID=\(tv.tvID ?? "nil") endpoint=\(tv.endpoint) withCode=\(code != nil)")
         reconnectTask?.cancel()
         tearDown()
         target = tv
@@ -220,11 +265,14 @@ public final class CompanionClient {
     }
 
     private func fail(_ message: String) {
+        CompanionLog.log("client: fail \(message)")
         tearDown()
         state = .failed(message)
     }
 
     private func handle(_ event: CompanionConnection.Event, tv: DiscoveredTV, code: String?) {
+        if case .message(let m) = event { CompanionLog.log("client: recv \(m.kind) in state \(state.logDescription)") }
+        else { CompanionLog.log("client: event \(event.logDescription) in state \(state.logDescription)") }
         switch event {
         case .ready:
             break // wait for the TV's challenge

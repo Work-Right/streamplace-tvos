@@ -327,3 +327,35 @@ final class ConnHolder: @unchecked Sendable {
         #expect(a != CompanionServer.hostGroup("2001:db8:1:3::1"))
     }
 }
+
+@Suite struct CompanionLogRedactionTests {
+    @MainActor @Test func secretsNeverAppearInLogDescriptions() {
+        let welcome = CompanionMessage.Welcome(tvID: "tv1", tvName: "Den", nodeURL: URL(string: "https://stream.place")!, newToken: "SECRET-TOKEN", serverProof: "SECRET-PROOF")
+        let state = CompanionClient.State.connected(welcome)
+        let hello = CompanionMessage.Hello(deviceID: "d", deviceName: "iPhone", clientNonce: "n", pairingCode: "123456", proof: "SECRET-PROOF")
+        let lines = [state.logDescription, "\(welcome)", "\(hello)", CompanionMessage.welcome(welcome).kind, CompanionMessage.hello(hello).kind]
+        for line in lines {
+            #expect(!line.contains("SECRET"))
+            #expect(!line.contains("123456"))
+        }
+    }
+}
+
+@Suite struct CompanionNameTests {
+    @Test func sanitizesNames() {
+        #expect(CompanionServer.sanitizedName("  Guest Room \n") == "Guest Room")
+        #expect(CompanionServer.sanitizedName("Living\nRoom") == "Living Room")
+        #expect(CompanionServer.sanitizedName("   ") == nil)
+        let long = String(repeating: "é", count: 40) // 80 bytes
+        let cut = CompanionServer.sanitizedName(long)
+        #expect(cut != nil && cut!.utf8.count <= CompanionServer.maxNameBytes)
+    }
+
+    @MainActor @Test func renameUpdatesAdvertisedName() async throws {
+        let server = CompanionServer(tvID: "tv-rename", tvName: "Apple TV", nodeURL: URL(string: "https://stream.place")!, store: MemoryPairedDeviceStore())
+        #expect(server.rename("Guest Room"))
+        #expect(server.tvName == "Guest Room")
+        #expect(!server.rename("  "))
+        #expect(server.tvName == "Guest Room")
+    }
+}

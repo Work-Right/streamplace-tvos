@@ -1,4 +1,0 @@
-// Shared signing settings. Per-developer values (the Team ID) live in the
-// gitignored Config/Local.xcconfig; copy Local.xcconfig.example to start.
-CODE_SIGN_STYLE = Automatic
-#include? "Local.xcconfig"

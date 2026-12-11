@@ -81,6 +81,7 @@ public final class CompanionConnection: @unchecked Sendable {
     /// Sends a final message, then closes once it has been handed to the
     /// network (so a rejection reason actually reaches the peer).
     public func sendThenClose(_ message: CompanionMessage) {
+        CompanionLog.log("conn \(remoteHost): send \(message.kind) then close")
         guard let frame = Self.frame(message) else { return cancel() }
         // Strong capture: the caller usually drops its last reference right after
         // rejecting, and the connection must still be cancelled once the frame is out.

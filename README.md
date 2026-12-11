@@ -28,6 +28,7 @@ your atproto account, and works as a remote.
 | `project.yml` | xcodegen spec. The `.xcodeproj` is generated and not committed. |
 | `infra/` | Local Streamplace node in Docker and an RTMP test-stream pusher. |
 | `scripts/` | `sim.sh` (build and run in simulators), `make-icons.py` (icon assets). |
+| `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
 | `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model. |
 
 ## Requirements
@@ -53,9 +54,10 @@ device; the phone's chat follows the TV.
 
 ### Real hardware
 
-Signing comes from `Config/Signing.xcconfig`, which includes the gitignored
-`Config/Local.xcconfig`. Put your Team ID there (copy
-`Config/Local.xcconfig.example`), pair the devices in Xcode → Devices and
+Signing comes from `Config/Base.xcconfig`, which includes the gitignored
+`Config/Local.xcconfig`. Put your Team ID there, plus a bundle ID prefix your
+team owns if not `place.stream` (copy `Config/Local.xcconfig.example`). Then
+pair the devices in Xcode → Devices and
 Simulators, then:
 
 ```sh
@@ -66,7 +68,9 @@ scripts/sim.sh tv --device --dry-run    # show the commands without running them
 Provisioning uses the App Store Connect API key from 1Password
 (`SP_ASC_OP_ITEM`, default `op://apikeys/ASC-key`). The `.p8` is written to a
 private temp directory and deleted on exit. Without `op`, it falls back to
-the Apple ID signed in to Xcode. Choose devices with `TV_DEVICE` /
+the Apple ID signed in to Xcode. The first run on a new device also registers
+it in the developer account (`-allowProvisioningDeviceRegistration`; this
+uses one of the account's yearly device slots). Choose devices with `TV_DEVICE` /
 `PHONE_DEVICE`. Both apps ask for local-network permission the first time
 they pair.
 

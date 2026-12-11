@@ -65,7 +65,9 @@ public final class CompanionServer {
     public var onCommand: ((Command) -> Void)?
 
     public let tvID: String
-    public let tvName: String
+    /// The name phones see. Renaming re-registers the Bonjour service in place;
+    /// pairings are keyed by `tvID`, so they survive a rename.
+    public private(set) var tvName: String
     private let store: PairedDeviceStore
     private var nodeURL: URL
     private var listener: NWListener?
@@ -105,9 +107,38 @@ public final class CompanionServer {
 
     public init(tvID: String, tvName: String, nodeURL: URL, store: PairedDeviceStore = UserDefaultsPairedDeviceStore()) {
         self.tvID = tvID
-        self.tvName = tvName
+        self.tvName = Self.sanitizedName(tvName) ?? "Apple TV"
         self.nodeURL = nodeURL
         self.store = store
+    }
+
+    /// Bonjour service names are limited to 63 bytes of UTF-8.
+    public nonisolated static let maxNameBytes = 63
+
+    /// Cleans a user-entered name: trims whitespace, collapses newlines, and
+    /// truncates to the Bonjour limit on a character boundary. Nil if empty.
+    public nonisolated static func sanitizedName(_ raw: String) -> String? {
+        var name = raw.components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        while name.utf8.count > maxNameBytes { name.removeLast() }
+        name = name.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? nil : name
+    }
+
+    /// Changes the advertised name. Returns false if the name is empty.
+    @discardableResult
+    public func rename(_ raw: String) -> Bool {
+        guard let name = Self.sanitizedName(raw) else { return false }
+        guard name != tvName else { return true }
+        tvName = name
+        CompanionLog.log("server: renamed to \(name)")
+        listener?.service = makeService()
+        return true
+    }
+
+    private func makeService() -> NWListener.Service {
+        let txt = NWTXTRecord([CompanionProtocol.txtTVIDKey: tvID])
+        return NWListener.Service(name: tvName, type: CompanionProtocol.bonjourType, domain: nil, txtRecord: txt)
     }
 
     /// The port the listener bound to, once advertising.
@@ -117,8 +148,7 @@ public final class CompanionServer {
         guard listener == nil else { return }
         do {
             let listener = try NWListener(using: CompanionConnection.parameters())
-            let txt = NWTXTRecord([CompanionProtocol.txtTVIDKey: tvID])
-            listener.service = NWListener.Service(name: tvName, type: CompanionProtocol.bonjourType, domain: nil, txtRecord: txt)
+            listener.service = makeService()
             listener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor in self?.handleListenerState(state) }
             }
@@ -209,6 +239,7 @@ public final class CompanionServer {
             evictOldestPending { _ in true }
         }
         pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce(), .now, group)
+        CompanionLog.log("server: accept \(conn.remoteHost) pending=\(pending.count)")
         // Drop peers that connect and never authenticate.
         Task { @MainActor [weak self, weak conn] in
             try? await Task.sleep(for: Self.handshakeTimeout)
@@ -239,6 +270,8 @@ public final class CompanionServer {
     }
 
     private func handle(_ event: CompanionConnection.Event, from conn: CompanionConnection) {
+        if case .message(let m) = event { CompanionLog.log("server: recv \(m.kind) from \(conn.remoteHost)") }
+        else { CompanionLog.log("server: event \(event.logDescription) from \(conn.remoteHost)") }
         switch event {
         case .ready:
             if let nonce = pending[ObjectIdentifier(conn)]?.nonce {
@@ -277,6 +310,7 @@ public final class CompanionServer {
     }
 
     private func authenticate(_ hello: CompanionMessage.Hello, conn: CompanionConnection) {
+        CompanionLog.log("server: hello from \(conn.remoteHost) device=\(hello.deviceName) v\(hello.protocolVersion) code=\(hello.pairingCode != nil) proof=\(hello.proof != nil) pending=\(pending[ObjectIdentifier(conn)] != nil) pairingOpen=\(isPairingOpen)")
         guard let tvNonce = pending.removeValue(forKey: ObjectIdentifier(conn))?.nonce else {
             return // already authenticated, or a repeat hello; ignore
         }

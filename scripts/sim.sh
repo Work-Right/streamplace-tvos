@@ -26,6 +26,7 @@
 # the node with SP_BIND=0.0.0.0; the Mac's LAN address is used automatically.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/bundle-ids.sh
 
 which=both
 case "${1:-}" in tv|phone|both) which=$1; shift ;; esac
@@ -67,7 +68,7 @@ hits = [(rt, d["udid"]) for rt, ds in devs.items() for d in ds if d["name"] == w
 print(sorted(hits)[-1][1] if hits else "")' "$want")"
   fi
   [[ -n "$id" ]] || { echo "no simulator named '$want' (xcrun simctl list devices)" >&2; exit 1; }
-  xcrun simctl bootstatus "$id" -b >/dev/null
+  (( dry )) || xcrun simctl bootstatus "$id" -b >/dev/null
   echo "$id"
 }
 
@@ -77,7 +78,7 @@ build_app() { # scheme udid [extra xcodebuild args…]
     -derivedDataPath "$DD" "$@" build -quiet
 }
 
-if (( build )); then xcodegen generate --quiet; fi
+if (( build )); then run xcodegen generate --quiet; fi
 
 if (( device )); then
   # Resolve a paired physical device: prints "<udid> <name>".
@@ -107,7 +108,7 @@ PY
     echo "set DEVELOPMENT_TEAM in Config/Local.xcconfig (see Config/Local.xcconfig.example)" >&2; exit 1
   fi
 
-  sign_args=(-allowProvisioningUpdates)
+  sign_args=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration)
   ASC_ITEM="${SP_ASC_OP_ITEM:-op://apikeys/ASC-key}"
   if command -v op >/dev/null && key_id="$(op read "$ASC_ITEM/key ID" 2>/dev/null)" \
      && issuer="$(op read "$ASC_ITEM/Issuer ID" 2>/dev/null)"; then
@@ -118,7 +119,7 @@ PY
       echo "provisioning with App Store Connect key $key_id (from 1Password)"
     fi
   fi
-  (( ${#sign_args[@]} > 1 )) || echo "provisioning with the Apple ID signed in to Xcode"
+  (( ${#sign_args[@]} > 2 )) || echo "provisioning with the Apple ID signed in to Xcode"
 
   # Loopback means nothing on a device: point it at this Mac's LAN address.
   if [[ $node == http://127.0.0.1:* ]]; then
@@ -128,7 +129,7 @@ PY
     echo "using node $node (start it with: SP_BIND=0.0.0.0 infra/node.sh up)"
   fi
 else
-  open -a Simulator 2>/dev/null || open "$(xcode-select -p)/Applications/Simulator.app" 2>/dev/null || true
+  (( dry )) || open -a Simulator 2>/dev/null || open "$(xcode-select -p)/Applications/Simulator.app" 2>/dev/null || true
 fi
 
 node_args=()
@@ -138,7 +139,7 @@ node_args=()
 device_run() { # udid app-path bundle-id [launch args…]
   local id=$1 app=$2 bundle=$3; shift 3
   run xcrun devicectl device install app --device "$id" "$app"
-  run xcrun devicectl device process launch --device "$id" --terminate-existing "$bundle" "$@"
+  run xcrun devicectl device process launch --device "$id" --terminate-existing "$bundle" -- "$@"
 }
 
 if (( device )); then
@@ -150,7 +151,7 @@ if (( device )); then
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
     (( show_pairing )) && args+=(-SPShowPairing YES)
-    device_run "$tv" "$DD/Build/Products/Debug-appletvos/StreamplaceTV.app" place.stream.workright.tv ${args[@]+"${args[@]}"}
+    device_run "$tv" "$DD/Build/Products/Debug-appletvos/StreamplaceTV.app" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   if [[ $which != tv ]]; then
     read -r phone phone_name <<<"$(device_for iOS "${PHONE_DEVICE:-}")" || true
@@ -159,7 +160,7 @@ if (( device )); then
     (( build )) && build_app StreamplaceCompanion "$phone" "${sign_args[@]}"
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/StreamplaceCompanion.app" place.stream.workright.companion ${args[@]+"${args[@]}"}
+    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/StreamplaceCompanion.app" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   exit 0
 fi
@@ -167,20 +168,20 @@ fi
 if [[ $which != phone ]]; then
   tv=$(udid_for "$TV_SIM")
   (( build )) && build_app StreamplaceTV "$tv"
-  xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
+  run xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
   (( show_pairing )) && args+=(-SPShowPairing YES)
-  xcrun simctl terminate "$tv" place.stream.workright.tv 2>/dev/null || true
-  xcrun simctl launch "$tv" place.stream.workright.tv ${args[@]+"${args[@]}"}
+  (( dry )) || xcrun simctl terminate "$tv" "$TV_BUNDLE_ID" 2>/dev/null || true
+  run xcrun simctl launch "$tv" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi
 
 if [[ $which != tv ]]; then
   phone=$(udid_for "$PHONE_SIM")
   (( build )) && build_app StreamplaceCompanion "$phone"
-  xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
+  run xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-  xcrun simctl terminate "$phone" place.stream.workright.companion 2>/dev/null || true
-  xcrun simctl launch "$phone" place.stream.workright.companion ${args[@]+"${args[@]}"}
+  (( dry )) || xcrun simctl terminate "$phone" "$COMPANION_BUNDLE_ID" 2>/dev/null || true
+  run xcrun simctl launch "$phone" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi
