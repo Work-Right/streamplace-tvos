@@ -375,13 +375,27 @@ extension Facet {
 
 extension Facet.Feature {
     /// A link that is safe to open: http(s) only, and only when the visible
-    /// text names the same host (so "bank.com" can't point at evil.example).
+    /// text is itself a URL whose host exactly matches the target's host
+    /// (ignoring case and a leading `www.`), so "bank.com" can't point elsewhere.
     public func safeLinkURL(visibleText: String) -> URL? {
         guard case .link(let uri) = self, let url = URL(string: uri),
               let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
-        let shown = visibleText.lowercased()
-        let bareHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-        return shown.contains(bareHost) ? url : nil
+              let target = url.host()?.lowercased(), !target.isEmpty,
+              let shown = Self.displayedHost(visibleText) else { return nil }
+        func bare(_ h: String) -> String { h.hasPrefix("www.") ? String(h.dropFirst(4)) : h }
+        return bare(shown) == bare(target) ? url : nil
+    }
+
+    /// The host a reader would see in link text, or nil if the text isn't a
+    /// single URL-like token.
+    static func displayedHost(_ text: String) -> String? {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !t.isEmpty, !t.contains(where: \.isWhitespace) else { return nil }
+        for prefix in ["https://", "http://"] where t.hasPrefix(prefix) {
+            t.removeFirst(prefix.count)
+        }
+        let host = t.prefix { !"/?#:".contains($0) }
+        guard !host.isEmpty, host.contains("."), !host.contains("@") else { return nil }
+        return String(host)
     }
 }

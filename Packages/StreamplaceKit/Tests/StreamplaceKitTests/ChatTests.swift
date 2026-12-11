@@ -177,5 +177,12 @@ struct FacetSafetyTests {
         #expect(Facet.Feature.link(uri: "javascript:alert(1)").safeLinkURL(visibleText: "javascript:alert(1)") == nil)
         #expect(Facet.Feature.link(uri: "tel:123").safeLinkURL(visibleText: "tel:123") == nil)
         #expect(Facet.Feature.mention(did: "d").safeLinkURL(visibleText: "x") == nil)
+        // Substring tricks don't work: the shown host must match exactly.
+        let evil = Facet.Feature.link(uri: "https://evil.com/")
+        #expect(evil.safeLinkURL(visibleText: "bank.com/?evil.com") == nil)
+        #expect(evil.safeLinkURL(visibleText: "evil.com.bank.com") == nil)
+        #expect(evil.safeLinkURL(visibleText: "bank.com@evil.com") == nil)
+        #expect(evil.safeLinkURL(visibleText: "click here evil.com") == nil)
+        #expect(evil.safeLinkURL(visibleText: "EVIL.com/path") != nil)
     }
 }
