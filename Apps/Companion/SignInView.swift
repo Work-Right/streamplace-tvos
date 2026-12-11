@@ -79,6 +79,7 @@ struct SignInView: View {
 /// The signed-in account, the Streamplace server, and the paired TV.
 struct AccountTab: View {
     @Environment(CompanionModel.self) private var model
+    @AppStorage("place.stream.lowLatency") private var lowLatency = true
     @State private var showSignIn = false
     @State private var custom = ""
     @State private var customError: String?
@@ -112,6 +113,14 @@ struct AccountTab: View {
 
                 if let me = model.me {
                     ChatColorSection(handle: me.handle)
+                }
+
+                Section {
+                    Toggle("Low-Latency Playback", isOn: $lowLatency)
+                } header: {
+                    Text("Playback")
+                } footer: {
+                    Text("Low latency uses WebRTC, about a second behind live. Turn it off for HLS, which supports Picture in Picture. Some streams always use HLS.")
                 }
 
                 Section {

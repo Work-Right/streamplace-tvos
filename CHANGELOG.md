@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Security: don't adopt TV-advertised node for sign-in (#8)
 
 ### Added
+- iOS viewer: chat report/block, mod actions (pin/hide/ban), chat name colour (#28)
 - iOS viewer: VOD list, video page with likes, past streams (#27)
 - iOS viewer: search, follow/unfollow, offline state + recommendations (#26)
 - iOS viewer: tabs, stream page (video + chat), PiP, shared playback (#25)

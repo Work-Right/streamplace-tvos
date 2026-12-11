@@ -272,6 +272,8 @@ public enum ChatEvent: Sendable, Equatable {
     case hidden(messageURI: String)
     case error(code: String, message: String)
     case renditions([String])
+    /// A new media segment. `hasBFrames` means WebRTC can't carry it (use HLS).
+    case segment(hasBFrames: Bool)
 
     /// Decodes one WebSocket text frame, or returns nil for types we don't use.
     public static func decode(_ data: Data) throws -> ChatEvent? {
@@ -302,6 +304,9 @@ public enum ChatEvent: Sendable, Equatable {
         case "place.stream.defs#renditions":
             let r = try d.decode(Renditions.self, from: data)
             return .renditions(r.renditions.map(\.name))
+        case "place.stream.segment":
+            let seg = (try? d.decode(Segment.self, from: data))
+            return .segment(hasBFrames: seg?.video?.contains { $0.bframes == true } ?? false)
         default:
             return nil
         }
@@ -318,6 +323,10 @@ public enum ChatEvent: Sendable, Equatable {
     }
     private struct Gate: Decodable { let hiddenMessage: String? }
     private struct ErrorFrame: Decodable { let code: String?; let message: String? }
+    private struct Segment: Decodable {
+        struct Video: Decodable { let bframes: Bool? }
+        let video: [Video]?
+    }
     private struct Renditions: Decodable {
         struct R: Decodable { let name: String }
         let renditions: [R]

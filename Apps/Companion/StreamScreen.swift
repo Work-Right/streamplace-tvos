@@ -17,6 +17,9 @@ struct StreamScreen: View {
     @Environment(\.verticalSizeClass) private var vSize
     @State private var room: ChatRoom?
     @State private var playback = PlaybackController()
+    @State private var webrtc = WebRTCPlayback()
+    /// WebRTC (about a second behind live) vs HLS (several seconds, but PiP).
+    @AppStorage("place.stream.lowLatency") private var lowLatency = true
     /// Set when the viewer wants local video even though the TV is playing this stream.
     @State private var watchHereToo = false
 
@@ -63,14 +66,18 @@ struct StreamScreen: View {
         .toolbar { toolbar }
         .task(id: streamer.did) { await run() }
         .onChange(of: showsLocalVideo) { _, show in
-            if show { startPlayback() } else { playback.stop() }
+            if show { startPlayback() } else { stopPlayback() }
+        }
+        .onChange(of: usesWebRTC) { _, _ in
+            if showsLocalVideo, problem != .ended { startPlayback() }
         }
         .onChange(of: room?.state.isEnded) { old, ended in
             if ended == true {
                 playback.markEnded()
-            } else if old == true, playback.problem == .ended {
+                webrtc.markEnded()
+            } else if old == true, problem == .ended {
                 // Live again: a new livestream record without endedAt.
-                playback.retry()
+                startPlayback()
             }
         }
         .onChange(of: room?.state.livestream?.record.title) { _, _ in
@@ -89,19 +96,39 @@ struct StreamScreen: View {
         // Keep the task alive until the view goes away (or the streamer changes).
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         room.stop()
-        playback.stop()
+        stopPlayback()
     }
 
     private func startPlayback() {
         let api = StreamplaceAPI(nodeURL: model.nodeURL(for: streamer))
-        playback.load(url: api.hlsURL(streamer: streamer.did), title: title, subtitle: displayName)
+        if usesWebRTC {
+            playback.stop()
+            webrtc.start(api: api, streamer: streamer.did)
+        } else {
+            webrtc.stop()
+            playback.load(url: api.hlsURL(streamer: streamer.did), title: title, subtitle: displayName)
+        }
     }
+
+    private func stopPlayback() {
+        playback.stop()
+        webrtc.stop()
+    }
+
+    /// WebRTC unless the viewer turned it off, the stream uses B-frames (WebRTC
+    /// can't carry them, so upstream forces HLS too), or WebRTC kept failing.
+    private var usesWebRTC: Bool {
+        lowLatency && room?.state.segmentHasBFrames != true && !webrtc.gaveUp
+    }
+
+    private var problem: PlaybackController.Problem? { usesWebRTC ? webrtc.problem : playback.problem }
+    private var isPlaying: Bool { usesWebRTC ? webrtc.isPlaying : playback.isPlaying }
 
     // MARK: Pieces
 
     private var isOnTV: Bool { model.companion.nowPlaying?.streamer.did == streamer.did }
     private var showsLocalVideo: Bool { !isOnTV || watchHereToo }
-    private var isOffline: Bool { showsLocalVideo && (playback.problem == .offline || playback.problem == .ended) }
+    private var isOffline: Bool { showsLocalVideo && (problem == .offline || problem == .ended) }
 
     /// Live if the node lists them or our player is playing; offline if the
     /// player says so; otherwise unknown.
@@ -109,7 +136,7 @@ struct StreamScreen: View {
         if isOffline || room?.state.isEnded == true { return false }
         if model.streams.contains(where: { $0.author.did == streamer.did }) { return true }
         if isOnTV { return true }
-        if showsLocalVideo, playback.problem == nil, playback.isPlaying { return true }
+        if showsLocalVideo, problem == nil, isPlaying { return true }
         return nil
     }
 
@@ -126,9 +153,14 @@ struct StreamScreen: View {
         ZStack {
             Color.black
             if showsLocalVideo {
-                PhonePlayerView(player: playback.player)
-                if let problem = playback.problem {
-                    PlaybackProblemView(problem: problem, streamerName: displayName) { playback.retry() }
+                if usesWebRTC {
+                    WebRTCVideoView(playback: webrtc)
+                    if !webrtc.isPlaying, problem == nil { ProgressView().tint(.white) }
+                } else {
+                    PhonePlayerView(player: playback.player)
+                }
+                if let problem {
+                    PlaybackProblemView(problem: problem, streamerName: displayName) { startPlayback() }
                         .padding()
                 }
             } else {
@@ -153,6 +185,14 @@ struct StreamScreen: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             ShareLink(item: StreamplaceAPI(nodeURL: model.nodeURL(for: streamer)).webURL(streamer: streamer.handle)) {
                 Image(systemName: "square.and.arrow.up").accessibilityLabel("Share stream")
+            }
+            Menu {
+                Toggle(isOn: $lowLatency) {
+                    Label("Low Latency", systemImage: "bolt")
+                    Text(lowLatency ? "WebRTC, about a second behind" : "HLS, supports Picture in Picture")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").accessibilityLabel("Playback options")
             }
             if model.companion.connectedTVName != nil {
                 if isOnTV {

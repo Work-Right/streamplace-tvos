@@ -450,6 +450,72 @@
       "created_at": "2026-12-10T23:02:10.094493-08:00",
       "updated_at": "2026-12-10T23:02:10.094493-08:00",
       "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"8891e4d\",\"confidence\":85}"
+    },
+    {
+      "id": 42,
+      "change_id": "e0f514e1-193c-4758-9bee-3613bca43648",
+      "node_type": "action",
+      "title": "VOD list/player/likes + past streams",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:42.357046-08:00",
+      "updated_at": "2026-12-10T23:11:42.357046-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"eaee849\",\"confidence\":85}"
+    },
+    {
+      "id": 43,
+      "change_id": "94d3b799-3b7b-4c88-b890-4967bd20ddb2",
+      "node_type": "action",
+      "title": "Chat report/block, mod pin/hide/ban, chat colour",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:42.373923-08:00",
+      "updated_at": "2026-12-10T23:11:42.373923-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"de24b4a\",\"confidence\":85}"
+    },
+    {
+      "id": 44,
+      "change_id": "d1146f5d-920c-45bd-b59c-2d5d538006c4",
+      "node_type": "option",
+      "title": "WebRTC via stasel/WebRTC SPM binary (Google WebRTC M158, RTC* API)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:49.147925-08:00",
+      "updated_at": "2026-12-10T23:11:49.147925-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":75}"
+    },
+    {
+      "id": 45,
+      "change_id": "f67e4c9a-4e46-4f1d-bfd8-67b7f9a2bb73",
+      "node_type": "option",
+      "title": "WebRTC via livekit/webrtc-xcframework (LKRTC* prefix, tvOS too)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:49.163622-08:00",
+      "updated_at": "2026-12-10T23:11:49.163622-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":65}"
+    },
+    {
+      "id": 46,
+      "change_id": "9699c96e-1c18-4590-ac10-f007cc76b1ff",
+      "node_type": "option",
+      "title": "Stay HLS-only on iOS",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:49.180671-08:00",
+      "updated_at": "2026-12-10T23:11:49.180671-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":40}"
+    },
+    {
+      "id": 47,
+      "change_id": "60a98820-1f49-4fb8-8b31-faa9cc3ae105",
+      "node_type": "decision",
+      "title": "Use stasel/WebRTC on iOS app target only; Kit stays dependency-free; HLS fallback on B-frames/failure",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:11:49.218450-08:00",
+      "updated_at": "2026-12-10T23:11:49.218450-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"confidence\":75}"
     }
   ],
   "edges": [
@@ -903,6 +969,72 @@
       "weight": 1.0,
       "rationale": "phase 1 slice 2",
       "created_at": "2026-12-10T23:02:13.921394-08:00"
+    },
+    {
+      "id": 42,
+      "from_node_id": 38,
+      "to_node_id": 42,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "e0f514e1-193c-4758-9bee-3613bca43648",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "phase 1 slice 3",
+      "created_at": "2026-12-10T23:11:42.381422-08:00"
+    },
+    {
+      "id": 43,
+      "from_node_id": 38,
+      "to_node_id": 43,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "94d3b799-3b7b-4c88-b890-4967bd20ddb2",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "phase 1 slice 4",
+      "created_at": "2026-12-10T23:11:42.388078-08:00"
+    },
+    {
+      "id": 44,
+      "from_node_id": 38,
+      "to_node_id": 44,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "d1146f5d-920c-45bd-b59c-2d5d538006c4",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "low-latency playback approach",
+      "created_at": "2026-12-10T23:11:49.187609-08:00"
+    },
+    {
+      "id": 45,
+      "from_node_id": 38,
+      "to_node_id": 45,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "f67e4c9a-4e46-4f1d-bfd8-67b7f9a2bb73",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "low-latency playback approach",
+      "created_at": "2026-12-10T23:11:49.194432-08:00"
+    },
+    {
+      "id": 46,
+      "from_node_id": 38,
+      "to_node_id": 46,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "9699c96e-1c18-4590-ac10-f007cc76b1ff",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "low-latency playback approach",
+      "created_at": "2026-12-10T23:11:49.201627-08:00"
+    },
+    {
+      "id": 47,
+      "from_node_id": 44,
+      "to_node_id": 47,
+      "from_change_id": "d1146f5d-920c-45bd-b59c-2d5d538006c4",
+      "to_change_id": "60a98820-1f49-4fb8-8b31-faa9cc3ae105",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen: newest Google build, standard RTC names; LiveKit build is the fallback if tvOS low-latency is wanted later",
+      "created_at": "2026-12-10T23:11:49.225576-08:00"
     }
   ]
 }

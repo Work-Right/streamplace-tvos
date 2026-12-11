@@ -1,5 +1,21 @@
 [
   {
+    "hash": "de24b4af519227036685d8604161348d2aa6acfc",
+    "short_hash": "de24b4a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:11:26-08:00",
+    "message": "feat(ios): chat safety and moderation, chat name colour\n\n- Message menu for other people's messages: Report… (reason + details,\n  com.atproto.moderation.createReport) and Block (app.bsky.graph.block;\n  their messages hide immediately).\n- Streamers and delegated moderators get Pin / Hide / Ban. Permissions come\n  from the streamer's place.stream.moderation.permission records (expired\n  grants ignored); owners write records directly, mods call the node's\n  place.stream.moderation.create{Pin,Gate,Block} procedures, as upstream.\n- Account tab: chat name colour from upstream's 19-colour palette, written\n  to place.stream.chat.profile/self while keeping its other fields. New\n  accounts get a random palette colour, matching upstream.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "eaee849f8d87e7b87cc9a4565614f40c6c9a15d4",
+    "short_hash": "eaee849",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:08:16-08:00",
+    "message": "feat(ios): videos (VOD) with likes, and past streams on offline pages\n\n- Live tab gets a Live / Videos switch. Videos come from\n  place.stream.media.getVideoList with cursor paging; thumbnails via the\n  Bluesky image CDN (DID and CID checked against their alphabets first).\n- Video page: seekable player with PiP, details, follow, and like/unlike\n  (place.stream.like). getLikes has no viewer flag, so the viewer's own\n  like is found in the first 100. Unlike only deletes the viewer's own\n  place.stream.like records.\n- Offline streamer pages list their recent videos.\n- Tests: a per-host URL protocol mock so parallel suites don't race.\n\nKnown: in the iOS Simulator, AVPlayer gives up on the VOD init segment\nfrom cdn.streamplace.com (\"No response for map in 1s\", the playlists use\na 1 s target duration) before the connection opens. The same playlist\nplays with AVFoundation on macOS; needs checking on a device.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
     "hash": "8891e4daec8859bcb60324532ff925bfc2725d1f",
     "short_hash": "8891e4d",
     "author": "Bryan Guffey",
