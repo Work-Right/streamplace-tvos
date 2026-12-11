@@ -1,0 +1,39 @@
+{
+  "streams": [
+    {
+      "$type": "place.stream.livestream#livestreamView",
+      "author": {"did": "did:plc:streamer000000000000000", "handle": "streamer.test"},
+      "cid": "bafyreilive1",
+      "indexedAt": "2026-12-11T01:09:33Z",
+      "record": {
+        "$type": "place.stream.livestream",
+        "activity": {"$type": "place.stream.defs#activityLabel", "label": "just_chatting"},
+        "agent": "@streamplace/components/0.13.10 (web, Chrome)",
+        "createdAt": "2026-12-11T00:44:20Z",
+        "idleTimeoutSeconds": 300,
+        "lastSeenAt": "2026-12-11T01:09:03.944Z",
+        "notificationSettings": {"pushNotification": true},
+        "post": {"$type": "com.atproto.repo.strongRef", "cid": "bafypost", "uri": "at://did:plc:streamer000000000000000/app.bsky.feed.post/3post"},
+        "tags": ["lang:en", "art"],
+        "thumb": {"$type": "blob", "ref": {"$link": "bafkreithumb"}, "mimeType": "image/jpeg", "size": 239604},
+        "title": "  testing the tv app  ",
+        "url": "https://stream.place/did:plc:streamer000000000000000"
+      },
+      "uri": "at://did:plc:streamer000000000000000/place.stream.livestream/3aaa",
+      "viewerCount": {"$type": "place.stream.livestream#viewerCount", "count": 10}
+    },
+    {
+      "$type": "place.stream.livestream#livestreamView",
+      "author": {"did": "did:plc:other00000000000000000", "handle": "other.test"},
+      "cid": "bafyreilive2",
+      "indexedAt": "2026-12-11T01:09:33Z",
+      "record": {
+        "$type": "place.stream.livestream",
+        "createdAt": "2026-12-10T23:36:07Z",
+        "title": "",
+        "canonicalUrl": "https://example.com"
+      },
+      "uri": "at://did:plc:other00000000000000000/place.stream.livestream/3bbb"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+// Copy to Config/Local.xcconfig (gitignored) and fill in for your Apple Developer account.
+
+// Team ID: developer.apple.com → Membership, or the OU of your signing certificate:
+//   security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+DEVELOPMENT_TEAM = XXXXXXXXXX
+
+// Optional: a bundle ID prefix your team owns (default: place.stream).
+// SP_BUNDLE_PREFIX = com.example.streamplace
