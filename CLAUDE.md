@@ -186,7 +186,8 @@ Not deployed: native apps; distribute via Xcode / TestFlight.
 
 CI: `.github/workflows/build.yml` runs `swift test` and both simulator builds,
 skipping drafts and docs-only changes. This private repo runs it on the org's
-self-hosted Tart macOS VMs (Xcode 27.2; `infra/gha-macos-runners/runners.sh status`);
+self-hosted Tart macOS VMs, started per job on demand (Xcode 27.2;
+`infra/gha-macos-runners/runners.sh status`);
 public repos fall back to hosted `macos-26` (Xcode 26.6).
 
 ### Hot zones

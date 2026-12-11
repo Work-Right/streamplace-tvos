@@ -8,10 +8,10 @@
 # streamplace org board) don't apply to a native Swift repo and aren't ported.
 #
 # Runner, split like the template's review/semgrep workflows:
-# - private repo: the org's self-hosted macOS runners, Tart VMs on the Mac mini
-#   (infra/gha-macos-runners/). Their image ships Xcode 27.2, xcodegen is
-#   preinstalled, and the work directory persists between jobs, so no cache step.
-#   If both VMs are down, jobs queue until one returns: `runners.sh status`.
+# - private repo: the org's self-hosted macOS runners, one-shot Tart VMs on the
+#   Mac mini, started on demand (infra/gha-macos-runners/). Their image ships
+#   Xcode 27.2 and xcodegen. Each job gets a fresh VM, so there's no cache step.
+#   If the dispatcher is down, jobs queue until it's back: `runners.sh status`.
 # - public repo: GitHub-hosted `macos-26` with Xcode 26.6 (free for public repos).
 # Both skip draft PRs and changes outside the app and package sources.
 name: Build

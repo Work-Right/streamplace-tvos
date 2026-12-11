@@ -274,6 +274,17 @@
       "created_at": "2026-12-10T19:40:22.761495-08:00",
       "updated_at": "2026-12-10T19:40:22.761495-08:00",
       "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"7c92494\",\"confidence\":75}"
+    },
+    {
+      "id": 26,
+      "change_id": "9c937fa3-38b2-48f8-b1e1-c9a64fd18901",
+      "node_type": "outcome",
+      "title": "2 Tart runners online in macos-tart group; PR #2 Build ran self-hosted on Xcode 27.2 in ~1m",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T20:06:43.664238-08:00",
+      "updated_at": "2026-12-10T20:06:43.664238-08:00",
+      "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"023199a\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -573,6 +584,17 @@
       "weight": 1.0,
       "rationale": "implementation",
       "created_at": "2026-12-10T19:40:25.917400-08:00"
+    },
+    {
+      "id": 28,
+      "from_node_id": 25,
+      "to_node_id": 26,
+      "from_change_id": "d2a83319-0689-4b55-8b0e-0113f7e82dde",
+      "to_change_id": "9c937fa3-38b2-48f8-b1e1-c9a64fd18901",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "result",
+      "created_at": "2026-12-10T20:06:47.233474-08:00"
     }
   ]
 }
