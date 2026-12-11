@@ -1,5 +1,13 @@
 [
   {
+    "hash": "0458354f71bf30e70cb89aaed021b99bb312d1f2",
+    "short_hash": "0458354",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:55:52-08:00",
+    "message": "fix(companion): evict oldest pending connection instead of refusing new ones\n\nA shared cap on unauthenticated connections let a few LAN hosts fill every\nslot and lock a real phone out. Over a cap, the TV now evicts the oldest\npending connection (per host group, then globally), groups IPv6 peers by\n/64, and drops peers that don't authenticate within 5 s.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "07c001e646424db018251e3ef2de686a072b9775",
     "short_hash": "07c001e",
     "author": "Bryan Guffey",
