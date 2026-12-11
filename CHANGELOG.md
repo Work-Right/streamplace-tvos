@@ -6,11 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+- Companion logs: never interpolate state (welcome carries token) (#16)
+- Companion: evict oldest pending instead of rejecting newest (#10)
+- Security: don't adopt TV-advertised node for sign-in (#8)
+
 ### Added
+- Build tvOS Streamplace app with iOS/iPadOS second-screen chat + test infra (#1)
 
 ### Fixed
+- Companion chat UI: false 'New messages' pill covers last message; layout (#17)
+- Pairing fails on real devices: phone flashes and returns to code entry (#15)
+- Fix /code-review findings on feat/tvos-app (#9)
 
 ### Changed
+- Verify PR #2 state after main merge and close out #20 (#22)
+- Update PR #2 (template sync + macOS CI) against main after PR #1 merge (#20)
+- Pre-merge check for PR #1 (CI, PR-Agent review, conflicts) (#19)
+- Upstreaming prep for Eli: device-name entitlement, bundle IDs, notes (#18)
+- Device signing: Team ID from 1Password, gitignored xcconfig, sim.sh --device (#11)
+- Infra: local Streamplace node + test stream + docs (#7)
+- iOS/iPadOS companion app: pair, chat, send, remote (#6)
+- tvOS app UI: browse, player, chat overlay, pairing (#5)
+- Kit: atproto OAuth via node (PAR/PKCE/DPoP) + chat send (#4)
+- Kit: chat WebSocket stream + ChatRoom reducer (#3)
+- Kit: node API client (live users, HLS, thumbnails, profiles) (#2)
 - macOS runners: reduce idle memory (on-demand VMs) (#14)
 - Align repo with project-template and adapt upstream fork workflows (#12)
 - Self-hosted macOS GitHub Actions runners on the Mac mini (#13)
