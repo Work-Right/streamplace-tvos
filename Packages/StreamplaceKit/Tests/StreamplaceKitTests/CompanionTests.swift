@@ -317,3 +317,13 @@ final class ConnHolder: @unchecked Sendable {
     var conn: CompanionConnection?
     var isReady = false
 }
+
+@Suite struct CompanionHostGroupTests {
+    @Test func groupsIPv6ByPrefix() {
+        #expect(CompanionServer.hostGroup("192.168.1.20") == "192.168.1.20")
+        let a = CompanionServer.hostGroup("2001:db8:1:2::1")
+        let b = CompanionServer.hostGroup("2001:db8:1:2:aaaa:bbbb:cccc:dddd%en0")
+        #expect(a == b)
+        #expect(a != CompanionServer.hostGroup("2001:db8:1:3::1"))
+    }
+}

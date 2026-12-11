@@ -71,7 +71,7 @@ public final class CompanionServer {
     private var listener: NWListener?
     /// Connections that have been challenged but not yet authenticated,
     /// along with the nonce each was challenged with.
-    private var pending: [ObjectIdentifier: (conn: CompanionConnection, nonce: String)] = [:]
+    private var pending: [ObjectIdentifier: (conn: CompanionConnection, nonce: String, opened: ContinuousClock.Instant, hostGroup: String)] = [:]
     private var authed: [String: CompanionConnection] = [:]
     private var nowPlaying: CompanionMessage.NowPlaying?
     /// Wrong guesses against the code currently on screen, from any peer.
@@ -92,7 +92,7 @@ public final class CompanionServer {
     static let maxFailuresPerSession = 20
 
     /// Unauthenticated connections must send a hello within this time.
-    static let handshakeTimeout: Duration = .seconds(10)
+    static let handshakeTimeout: Duration = .seconds(5)
     /// Caps on connections that haven't authenticated yet.
     static let maxPendingPerHost = 4
     static let maxPending = 32
@@ -198,13 +198,17 @@ public final class CompanionServer {
 
     private func accept(_ nw: NWConnection) {
         let conn = CompanionConnection(connection: nw, queue: .main)
-        let host = conn.remoteHost
-        let fromHost = pending.values.filter { $0.conn.remoteHost == host }.count
-        guard pending.count < Self.maxPending, fromHost < Self.maxPendingPerHost else {
-            nw.cancel()
-            return
+        let group = Self.hostGroup(conn.remoteHost)
+        // When over a cap, evict the oldest unauthenticated connection rather than
+        // refusing the new one: a flood then only churns its own slots, and a real
+        // phone (which authenticates within milliseconds) still gets through.
+        if pending.values.filter({ $0.hostGroup == group }).count >= Self.maxPendingPerHost {
+            evictOldestPending { $0.hostGroup == group }
         }
-        pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce())
+        if pending.count >= Self.maxPending {
+            evictOldestPending { _ in true }
+        }
+        pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce(), .now, group)
         // Drop peers that connect and never authenticate.
         Task { @MainActor [weak self, weak conn] in
             try? await Task.sleep(for: Self.handshakeTimeout)
@@ -218,6 +222,20 @@ public final class CompanionServer {
                 self.handle(event, from: conn)
             }
         }
+    }
+
+    private func evictOldestPending(where match: ((conn: CompanionConnection, nonce: String, opened: ContinuousClock.Instant, hostGroup: String)) -> Bool) {
+        guard let (key, oldest) = pending.filter({ match($0.value) }).min(by: { $0.value.opened < $1.value.opened }) else { return }
+        pending.removeValue(forKey: key)
+        oldest.conn.cancel()
+    }
+
+    /// Groups peers for the per-host cap: an IPv4 address, or an IPv6 /64
+    /// (one device can hold many addresses in its prefix).
+    nonisolated static func hostGroup(_ host: String) -> String {
+        let bare = host.split(separator: "%").first.map(String.init) ?? host
+        guard bare.contains(":"), let v6 = IPv6Address(bare) else { return bare }
+        return v6.rawValue.prefix(8).map { String(format: "%02x", $0) }.joined() + "::/64"
     }
 
     private func handle(_ event: CompanionConnection.Event, from conn: CompanionConnection) {

@@ -1,5 +1,13 @@
 [
   {
+    "hash": "07c001e646424db018251e3ef2de686a072b9775",
+    "short_hash": "07c001e",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:54:11-08:00",
+    "message": "fix: address /code-review findings\n\n- TV: switching channels from the phone no longer stops playback (cover\n  onDismiss only stops when the user dismissed it)\n- TV: player recovers when an ended stream goes live again; handles a room\n  that is already ended on open\n- Companion server: rejected connections are actually cancelled (wrapper was\n  freed before the send completed); 10 s handshake timeout; caps on pending\n  connections per host (4) and overall (32)\n- Companion client: auto-reconnects with backoff after a dropped link\n  (background, Wi-Fi blip, TV restart) instead of staying failed\n- Auth: only invalid_grant on refresh signs the user out; transient nonce /\n  DPoP / server errors keep the session\n- OAuth: require RFC 9207 iss on the callback (oatproxy always sends it)\n- Chat send resolves a handle-only streamer to a DID before writing the record\n- Links keep balanced closing brackets; TV settings treat localhost and\n  bracketed IPv6 as plain-HTTP LAN; thumbnailURL doc fix\n- scripts: bash 3.2-safe empty array expansion under set -u\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 14
+  },
+  {
     "hash": "3aaabd17e67dc260c02942a23bbb49528291d197",
     "short_hash": "3aaabd1",
     "author": "Bryan Guffey",
