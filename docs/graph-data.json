@@ -318,6 +318,28 @@
       "created_at": "2026-12-10T20:56:56.232225-08:00",
       "updated_at": "2026-12-10T20:56:56.232225-08:00",
       "metadata_json": "{\"branch\":\"sesh/set-up-repo-with-template\",\"commit\":\"c46c244\",\"confidence\":95}"
+    },
+    {
+      "id": 30,
+      "change_id": "669c9b7d-a231-42d2-bc84-f2fdfce1c839",
+      "node_type": "outcome",
+      "title": "StreamplaceTV signed, installed and running on physical Apple TV 4K (Guest Room (2)) via sim.sh --device + ASC key",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T21:26:12.289970-08:00",
+      "updated_at": "2026-12-10T21:26:12.289970-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"commit\":\"fb94c86\",\"confidence\":90}"
+    },
+    {
+      "id": 31,
+      "change_id": "b81c2528-2f95-4adf-92a6-fd2726fb942c",
+      "node_type": "outcome",
+      "title": "Companion signed + installed on physical iPhone 16 Pro Max (Lawrence); launch blocked only by device lock",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T21:31:25.960487-08:00",
+      "updated_at": "2026-12-10T21:31:25.960487-08:00",
+      "metadata_json": "{\"branch\":\"feat/tvos-app\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -661,6 +683,28 @@
       "weight": 1.0,
       "rationale": "result",
       "created_at": "2026-12-10T20:56:56.252136-08:00"
+    },
+    {
+      "id": 32,
+      "from_node_id": 15,
+      "to_node_id": 30,
+      "from_change_id": "6918677e-ef8f-4d80-bf37-071d950d6938",
+      "to_change_id": "669c9b7d-a231-42d2-bc84-f2fdfce1c839",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Hardware run",
+      "created_at": "2026-12-10T21:26:12.307630-08:00"
+    },
+    {
+      "id": 33,
+      "from_node_id": 15,
+      "to_node_id": 31,
+      "from_change_id": "6918677e-ef8f-4d80-bf37-071d950d6938",
+      "to_change_id": "b81c2528-2f95-4adf-92a6-fd2726fb942c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Hardware run",
+      "created_at": "2026-12-10T21:31:25.977585-08:00"
     }
   ]
 }

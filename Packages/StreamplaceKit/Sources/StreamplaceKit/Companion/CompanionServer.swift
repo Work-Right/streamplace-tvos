@@ -209,6 +209,7 @@ public final class CompanionServer {
             evictOldestPending { _ in true }
         }
         pending[ObjectIdentifier(conn)] = (conn, CompanionProtocol.makeNonce(), .now, group)
+        CompanionLog.log("server: accept \(conn.remoteHost) pending=\(pending.count)")
         // Drop peers that connect and never authenticate.
         Task { @MainActor [weak self, weak conn] in
             try? await Task.sleep(for: Self.handshakeTimeout)
@@ -239,6 +240,8 @@ public final class CompanionServer {
     }
 
     private func handle(_ event: CompanionConnection.Event, from conn: CompanionConnection) {
+        if case .message(let m) = event { CompanionLog.log("server: recv \(m.kind) from \(conn.remoteHost)") }
+        else { CompanionLog.log("server: event \(event) from \(conn.remoteHost)") }
         switch event {
         case .ready:
             if let nonce = pending[ObjectIdentifier(conn)]?.nonce {
@@ -277,6 +280,7 @@ public final class CompanionServer {
     }
 
     private func authenticate(_ hello: CompanionMessage.Hello, conn: CompanionConnection) {
+        CompanionLog.log("server: hello from \(conn.remoteHost) device=\(hello.deviceName) v\(hello.protocolVersion) code=\(hello.pairingCode != nil) proof=\(hello.proof != nil) pending=\(pending[ObjectIdentifier(conn)] != nil) pairingOpen=\(isPairingOpen)")
         guard let tvNonce = pending.removeValue(forKey: ObjectIdentifier(conn))?.nonce else {
             return // already authenticated, or a repeat hello; ignore
         }

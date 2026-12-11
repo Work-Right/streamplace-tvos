@@ -122,6 +122,9 @@ struct TVSection: View {
                         Text("Looking for Apple TVs…")
                         Text("Open Streamplace on your TV. Both devices need to be on the same Wi‑Fi.")
                             .font(.caption).foregroundStyle(.secondary)
+                        if let error = client.browseError {
+                            Text(error).font(.caption).foregroundStyle(.orange)
+                        }
                     }
                 }
             }
