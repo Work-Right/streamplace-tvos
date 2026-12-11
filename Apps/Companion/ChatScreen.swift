@@ -10,7 +10,10 @@ struct ChatScreen: View {
     @State private var sending = false
     @State private var sendError: String?
     @State private var showSignIn = false
+    /// Whether the reader is at (or within a few points of) the newest message.
     @State private var pinnedToBottom = true
+    /// Messages that arrived while the reader was scrolled up.
+    @State private var unseen = 0
     @FocusState private var composerFocused: Bool
 
     var body: some View {
@@ -105,29 +108,56 @@ struct ChatScreen: View {
                             .onTapGesture(count: 2) { startReply(message) }
                     }
                     Color.clear.frame(height: 1).id("bottom")
-                        .onAppear { pinnedToBottom = true }
-                        .onDisappear { pinnedToBottom = false }
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            // Measure the real scroll position. (A sentinel row's onAppear/onDisappear
+            // isn't reliable in a LazyVStack and reported "scrolled up" at the bottom.)
+            .onScrollGeometryChange(for: Bool.self) { geo in
+                // visibleRect is in content coordinates and already excludes the
+                // bars and the composer inset. Short chats that fit count as bottom.
+                geo.contentSize.height <= geo.visibleRect.height
+                    || geo.visibleRect.maxY >= geo.contentSize.height - 40
+            } action: { _, atBottom in
+                pinnedToBottom = atBottom
+                if atBottom { unseen = 0 }
+            }
+            // The lazy stack estimates row heights, so the bottom anchor lands short
+            // when the history burst arrives. Settle on the real bottom once it has
+            // been laid out.
+            .task(id: room.messages.isEmpty) {
+                guard !room.messages.isEmpty else { return }
+                for _ in 0..<3 {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                    try? await Task.sleep(for: .milliseconds(120))
+                }
+            }
             .onChange(of: room.messages.last?.id) { _, _ in
-                // Only follow new messages if the reader is already at the bottom.
-                if pinnedToBottom { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                // Follow new messages only if the reader is already at the bottom.
+                if pinnedToBottom {
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("bottom", anchor: .bottom) }
+                } else {
+                    unseen += 1
+                }
             }
             .overlay(alignment: .bottom) {
                 if !pinnedToBottom {
                     Button {
                         withAnimation { proxy.scrollTo("bottom", anchor: .bottom) }
                     } label: {
-                        Label("New messages", systemImage: "arrow.down").font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
+                        Label(unseen > 0 ? "\(unseen) new message\(unseen == 1 ? "" : "s")" : "Jump to latest",
+                              systemImage: "arrow.down")
+                            .font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent)
                     .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.easeOut(duration: 0.2), value: pinnedToBottom)
             .overlay {
                 if let error = room.state.lastError {
                     Text(error).font(.caption).padding(8).background(.thinMaterial, in: Capsule()).frame(maxHeight: .infinity, alignment: .top)
@@ -217,6 +247,7 @@ struct ChatScreen: View {
                 draft = ""
                 replyTo = nil
                 pinnedToBottom = true
+                unseen = 0
             } catch OAuthError.sessionExpired {
                 await model.signOut()
                 sendError = OAuthError.sessionExpired.localizedDescription

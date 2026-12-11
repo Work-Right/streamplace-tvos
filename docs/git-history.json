@@ -1,5 +1,13 @@
 [
   {
+    "hash": "27bd5e1d2df5a4250a6ca9ae33e91ee0ae3df481",
+    "short_hash": "27bd5e1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:41:30-08:00",
+    "message": "fix(companion): keep pairing secrets out of diagnostics logs\n\nState.connected wraps the TV's Welcome, which carries the new pairing token\non first pairing, and the logs interpolated state directly at .public\nprivacy. Logs now use secret-free logDescription for State and Event,\nHello/Welcome redact codes, tokens and proofs in their descriptions, and\nthe unified log marks messages .private. A test asserts no secret appears.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 6
+  },
+  {
     "hash": "cdeb4c14ea5db0b0848401a7e29844d29e1bd437",
     "short_hash": "cdeb4c1",
     "author": "Bryan Guffey",
