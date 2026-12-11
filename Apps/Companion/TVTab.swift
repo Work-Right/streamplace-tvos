@@ -18,7 +18,7 @@ struct TVTab: View {
             }
             .navigationTitle("Apple TV")
             .navigationDestination(for: TVFollow.self) { _ in TVFollowScreen() }
-            .navigationDestination(for: ProfileRef.self) { StreamScreen(streamer: $0) }
+            .streamplaceDestinations()
         }
     }
 }

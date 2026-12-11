@@ -2,12 +2,13 @@ import Foundation
 import Testing
 @testable import StreamplaceKit
 
-/// A URL protocol with its own handler, so these tests don't race the
-/// serialized OAuth suite that owns `MockURLProtocol.handler`.
+/// A URL protocol whose handlers are keyed by host, so suites that run in
+/// parallel (each on its own host) never see each other's requests. Separate
+/// from `MockURLProtocol`, which the serialized OAuth suite owns.
 final class SocialMockURLProtocol: URLProtocol, @unchecked Sendable {
     typealias Handler = @Sendable (URLRequest) -> (Int, Data)
-    nonisolated(unsafe) static var handler: Handler?
-    nonisolated(unsafe) static var requests: [URLRequest] = []
+    nonisolated(unsafe) private static var handlers: [String: Handler] = [:]
+    nonisolated(unsafe) private static var log: [String: [URLRequest]] = [:]
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -27,9 +28,10 @@ final class SocialMockURLProtocol: URLProtocol, @unchecked Sendable {
             stream.close()
             req.httpBody = data
         }
+        let host = req.url?.host() ?? ""
         let handler = Self.lock.withLock { () -> Handler? in
-            Self.requests.append(req)
-            return Self.handler
+            Self.log[host, default: []].append(req)
+            return Self.handlers[host]
         }
         guard let handler else { return client!.urlProtocol(self, didFailWithError: URLError(.badServerResponse)) }
         let (status, body) = handler(req)
@@ -41,14 +43,18 @@ final class SocialMockURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func stopLoading() {}
 
-    static func install(_ handler: @escaping Handler) -> URLSession {
+    static func install(host: String, _ handler: @escaping Handler) -> URLSession {
         lock.withLock {
-            requests = []
-            self.handler = handler
+            log[host] = []
+            handlers[host] = handler
         }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SocialMockURLProtocol.self]
         return URLSession(configuration: config)
+    }
+
+    static func requests(_ host: String) -> [URLRequest] {
+        lock.withLock { log[host] ?? [] }
     }
 
     static func query(_ req: URLRequest) -> [String: String] {
@@ -59,26 +65,27 @@ final class SocialMockURLProtocol: URLProtocol, @unchecked Sendable {
 
 @Suite("Search, profiles and follows", .serialized)
 struct SocialTests {
-    static let node = URL(string: "https://node.test")!
+    static let node = URL(string: "https://social.test")!
+    static var requests: [URLRequest] { SocialMockURLProtocol.requests("social.test") }
 
     @Test func searchStripsAtAndSkipsEmptyQueries() async throws {
-        let http = SocialMockURLProtocol.install { req in
+        let http = SocialMockURLProtocol.install(host: "social.test") { req in
             #expect(req.url?.path == "/xrpc/place.stream.live.searchActorsTypeahead")
             return (200, Data(#"{"actors":[{"did":"did:plc:a","handle":"alice.test"}]}"#.utf8))
         }
         let api = StreamplaceAPI(nodeURL: Self.node, session: http)
         let actors = try await api.searchActors("  @ali ")
         #expect(actors == [ProfileRef(did: "did:plc:a", handle: "alice.test")])
-        let req = try #require(SocialMockURLProtocol.requests.last)
+        let req = try #require(Self.requests.last)
         #expect(SocialMockURLProtocol.query(req) == ["q": "ali", "limit": "20"])
 
         let none = try await api.searchActors(" @ ")
         #expect(none.isEmpty)
-        #expect(SocialMockURLProtocol.requests.count == 1)
+        #expect(Self.requests.count == 1)
     }
 
     @Test func followRecordIsNilWhenNotFollowing() async throws {
-        let http = SocialMockURLProtocol.install { req in
+        let http = SocialMockURLProtocol.install(host: "social.test") { req in
             let q = SocialMockURLProtocol.query(req)
             if q["subjectDID"] == "did:plc:followed" {
                 return (200, Data(#"{"follow":{"uri":"at://did:plc:me/app.bsky.graph.follow/3k","cid":"bafy"}}"#.utf8))
@@ -90,21 +97,21 @@ struct SocialTests {
         let no = try await api.followRecord(viewer: "did:plc:me", subject: "did:plc:other")
         #expect(yes?.uri == "at://did:plc:me/app.bsky.graph.follow/3k")
         #expect(no == nil)
-        let first = try #require(SocialMockURLProtocol.requests.first)
+        let first = try #require(Self.requests.first)
         #expect(first.url?.path == "/xrpc/place.stream.graph.getFollowingUser")
         #expect(SocialMockURLProtocol.query(first)["userDID"] == "did:plc:me")
     }
 
     @Test func latestLivestreamIsNilOn404() async throws {
-        let http = SocialMockURLProtocol.install { _ in (404, Data()) }
+        let http = SocialMockURLProtocol.install(host: "social.test") { _ in (404, Data()) }
         let api = StreamplaceAPI(nodeURL: Self.node, session: http)
         let stream = try await api.latestLivestream("did:plc:nobody")
         #expect(stream == nil)
-        #expect(SocialMockURLProtocol.requests.last?.url?.path == "/api/livestream/did:plc:nobody")
+        #expect(Self.requests.last?.url?.path == "/api/livestream/did:plc:nobody")
     }
 
     @Test func followAndUnfollowWriteFollowRecords() async throws {
-        let http = SocialMockURLProtocol.install { req in
+        let http = SocialMockURLProtocol.install(host: "social.test") { req in
             switch req.url?.path {
             case "/xrpc/com.atproto.repo.createRecord":
                 return (200, Data(#"{"uri":"at://did:plc:me/app.bsky.graph.follow/3kf","cid":"bafy"}"#.utf8))
@@ -114,14 +121,14 @@ struct SocialTests {
                 return (404, Data())
             }
         }
-        let session = OAuthSession(nodeURL: Self.node, issuer: "https://node.test", clientID: "cid",
+        let session = OAuthSession(nodeURL: Self.node, issuer: "https://issuer.test", clientID: "cid",
                                    tokenEndpoint: Self.node.appending(path: "oauth/token"), revocationEndpoint: nil,
                                    did: "did:plc:me", handle: "me.test", accessToken: "at", refreshToken: "rt",
                                    expiresAt: Date().addingTimeInterval(3600), dpopKey: DPoPKey().rawRepresentation, dpopNonce: "n")
         let client = try AuthenticatedClient(session: session, store: MemorySessionStore(), http: http)
 
         let ref = try await client.follow("did:plc:streamer")
-        let create = try #require(SocialMockURLProtocol.requests.last)
+        let create = try #require(Self.requests.last)
         let createData = try #require(create.httpBody)
         let body = try #require(try JSONSerialization.jsonObject(with: createData) as? [String: Any])
         let record = try #require(body["record"] as? [String: Any])
@@ -130,7 +137,7 @@ struct SocialTests {
         #expect(record["subject"] as? String == "did:plc:streamer")
 
         try await client.unfollow(ref)
-        let delete = try #require(SocialMockURLProtocol.requests.last)
+        let delete = try #require(Self.requests.last)
         let deleteData = try #require(delete.httpBody)
         let deleteBody = try #require(try JSONSerialization.jsonObject(with: deleteData) as? [String: String])
         #expect(deleteBody == ["repo": "did:plc:me", "collection": "app.bsky.graph.follow", "rkey": "3kf"])
@@ -149,5 +156,77 @@ struct SocialTests {
         #expect(AtURI("https://x/y/z") == nil)
         #expect(AtURI("at://did:plc:me/app.bsky.graph.follow") == nil)
         #expect(AtURI("at://did:plc:me//3kf") == nil)
+    }
+}
+
+@Suite("Videos", .serialized)
+struct VideoTests {
+    static let node = URL(string: "https://videos.test")!
+    static var requests: [URLRequest] { SocialMockURLProtocol.requests("videos.test") }
+
+    @Test func decodesRealVideoList() throws {
+        let page = try JSONDecoder().decode(VideoListPage.self, from: try fixture("getVideoList"))
+        #expect(page.videos.count == 3)
+        let first = try #require(page.videos.first)
+        #expect(first.title == "Starting soon")
+        #expect(first.duration == .milliseconds(525_000))
+        #expect(first.views == 17)
+        #expect(first.createdDate != nil)
+        #expect(first.thumbnailURL?.absoluteString
+            == "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:2zmxikig2sj7gqaezl5gntae/bafkreianktw3fogwpt5bva4uay4hcm6otqmjffm4m4z25be3r5ngg2s7oi@jpeg")
+    }
+
+    @Test func thumbnailRejectsUnexpectedCharacters() throws {
+        let json = #"{"uri":"at://did:plc:a/place.stream.video/1","cid":"c","author":{"did":"did:plc:a/../x","handle":"a"},"record":{"thumb":{"ref":{"$link":"bafk"}}}}"#
+        let bad = try JSONDecoder().decode(VideoView.self, from: Data(json.utf8))
+        #expect(bad.thumbnailURL == nil)
+        let json2 = #"{"uri":"at://did:plc:a/place.stream.video/1","cid":"c","author":{"did":"did:plc:a","handle":"a"},"record":{"thumb":{"ref":{"$link":"bafk?x=1"}}}}"#
+        let bad2 = try JSONDecoder().decode(VideoView.self, from: Data(json2.utf8))
+        #expect(bad2.thumbnailURL == nil)
+    }
+
+    @Test func playlistURLAndListQuery() async throws {
+        let http = SocialMockURLProtocol.install(host: "videos.test") { _ in (200, Data(#"{"videos":[]}"#.utf8)) }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http)
+        _ = try await api.videos(repo: "did:plc:s", limit: 500)
+        let req = try #require(Self.requests.last)
+        #expect(req.url?.path == "/xrpc/place.stream.media.getVideoList")
+        #expect(SocialMockURLProtocol.query(req) == ["repo": "did:plc:s", "limit": "100"])
+
+        let url = api.videoPlaylistURL(uri: "at://did:plc:s/place.stream.video/3k")
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(url.path == "/xrpc/place.stream.playback.getVideoPlaylist")
+        #expect(items?.first { $0.name == "uri" }?.value == "at://did:plc:s/place.stream.video/3k")
+        #expect(items?.first { $0.name == "ext" }?.value == "hls.m3u8")
+    }
+
+    @Test func findsTheViewersOwnLike() async throws {
+        let http = SocialMockURLProtocol.install(host: "videos.test") { _ in
+            (200, Data(#"{"subject":"at://s","count":2,"likes":[{"uri":"at://did:plc:x/place.stream.like/1","cid":"c1","author":{"did":"did:plc:x","handle":"x"},"record":{},"indexedAt":"t"},{"uri":"at://did:plc:me/place.stream.like/2","cid":"c2","author":{"did":"did:plc:me","handle":"me"},"record":{},"indexedAt":"t"}]}"#.utf8))
+        }
+        let api = StreamplaceAPI(nodeURL: Self.node, session: http)
+        let result = try await api.likes(subject: "at://s", viewer: "did:plc:me")
+        #expect(result.count == 2)
+        #expect(result.mine == StrongRef(uri: "at://did:plc:me/place.stream.like/2", cid: "c2"))
+        let anon = try await api.likes(subject: "at://s", viewer: nil)
+        #expect(anon.mine == nil)
+    }
+
+    @Test func unlikeOnlyDeletesYourOwnLikeRecords() async throws {
+        let http = SocialMockURLProtocol.install(host: "videos.test") { _ in (200, Data("{}".utf8)) }
+        let session = OAuthSession(nodeURL: Self.node, issuer: "https://issuer.test", clientID: "cid",
+                                   tokenEndpoint: Self.node.appending(path: "oauth/token"), revocationEndpoint: nil,
+                                   did: "did:plc:me", handle: "me.test", accessToken: "at", refreshToken: "rt",
+                                   expiresAt: Date().addingTimeInterval(3600), dpopKey: DPoPKey().rawRepresentation, dpopNonce: "n")
+        let client = try AuthenticatedClient(session: session, store: MemorySessionStore(), http: http)
+        await #expect(throws: StreamplaceError.invalidResponse) {
+            try await client.unlike(StrongRef(uri: "at://did:plc:other/place.stream.like/1", cid: "c"))
+        }
+        await #expect(throws: StreamplaceError.invalidResponse) {
+            try await client.unlike(StrongRef(uri: "at://did:plc:me/app.bsky.graph.follow/1", cid: "c"))
+        }
+        #expect(Self.requests.isEmpty)
+        try await client.unlike(StrongRef(uri: "at://did:plc:me/place.stream.like/1", cid: "c"))
+        #expect(Self.requests.last?.url?.path == "/xrpc/com.atproto.repo.deleteRecord")
     }
 }

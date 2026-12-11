@@ -32,7 +32,10 @@ struct StreamScreen: View {
                         VStack(alignment: .leading, spacing: 0) {
                             videoArea
                             StreamDetails(streamer: streamer, room: room, isLive: isLive)
-                            if isOffline { RecommendationsStrip(did: streamer.did) }
+                            if isOffline {
+                                PastStreamsStrip(did: room?.state.streamer?.did ?? streamer.did)
+                                RecommendationsStrip(did: streamer.did)
+                            }
                         }
                     }
                     .scrollBounceBehavior(.basedOnSize)
@@ -43,7 +46,10 @@ struct StreamScreen: View {
                 VStack(spacing: 0) {
                     videoArea
                     StreamDetails(streamer: streamer, room: room, isLive: isLive, compact: hSize == .compact)
-                    if isOffline { RecommendationsStrip(did: streamer.did) }
+                    if isOffline {
+                        PastStreamsStrip(did: room?.state.streamer?.did ?? streamer.did)
+                        RecommendationsStrip(did: streamer.did)
+                    }
                     Divider()
                     chatArea
                 }
@@ -120,7 +126,7 @@ struct StreamScreen: View {
         ZStack {
             Color.black
             if showsLocalVideo {
-                PhonePlayerView(controller: playback)
+                PhonePlayerView(player: playback.player)
                 if let problem = playback.problem {
                     PlaybackProblemView(problem: problem, streamerName: displayName) { playback.retry() }
                         .padding()
@@ -249,22 +255,24 @@ private struct OnTVPlaceholder: View {
 }
 
 /// AVPlayerViewController with Picture in Picture, which keeps playing when
-/// the viewer leaves the app.
+/// the viewer leaves the app. Live streams can't be scrubbed; videos can.
 struct PhonePlayerView: UIViewControllerRepresentable {
-    let controller: PlaybackController
+    let player: AVPlayer
+    var live = true
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let vc = AVPlayerViewController()
-        vc.player = controller.player
+        vc.player = player
         vc.allowsPictureInPicturePlayback = true
         vc.canStartPictureInPictureAutomaticallyFromInline = true
-        vc.requiresLinearPlayback = true // live: no scrubbing
+        vc.requiresLinearPlayback = live
         vc.videoGravity = .resizeAspect
         return vc
     }
 
     func updateUIViewController(_ vc: AVPlayerViewController, context: Context) {
-        if vc.player !== controller.player { vc.player = controller.player }
+        if vc.player !== player { vc.player = player }
+        vc.requiresLinearPlayback = live
     }
 }
 

@@ -136,14 +136,18 @@ final class CompanionModel {
         do {
             streams = try await api.liveUsers(limit: 60)
             browseError = nil
-            let missing = streams.map(\.author.did).filter { avatars[$0] == nil }
-            if !missing.isEmpty, let profiles = try? await api.profiles(dids: missing) {
-                avatars.merge(profiles) { _, new in new }
-            }
+            await loadAvatars(streams.map(\.author.did))
         } catch is CancellationError {
         } catch {
             browseError = error.localizedDescription
         }
+    }
+
+    /// Fetches Bluesky profiles (avatars, names) for any DIDs not yet cached.
+    func loadAvatars(_ dids: [String]) async {
+        let missing = Array(Set(dids.filter { avatars[$0] == nil }))
+        guard !missing.isEmpty, let profiles = try? await api.profiles(dids: missing) else { return }
+        avatars.merge(profiles) { _, new in new }
     }
 
     /// Uses the TV's node once connected, so browsing matches what the TV can play.

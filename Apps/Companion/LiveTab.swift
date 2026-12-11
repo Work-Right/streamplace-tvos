@@ -3,34 +3,25 @@ import SwiftUI
 
 /// Who's live right now, as a grid of thumbnails. Tap one to watch.
 struct LiveTab: View {
+    enum Section: String, CaseIterable { case live = "Live", videos = "Videos" }
+
     @Environment(CompanionModel.self) private var model
     @Binding var path: NavigationPath
+    @State private var section = Section.live
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                if model.streams.isEmpty {
-                    emptyState.padding(.top, 80)
+                Picker("Show", selection: $section) {
+                    ForEach(Section.allCases, id: \.self) { Text($0.rawValue) }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16)], spacing: 20) {
-                    ForEach(model.streams) { stream in
-                        NavigationLink(value: stream.author) {
-                            StreamCard(stream: stream, avatar: model.avatars[stream.author.did],
-                                       thumbnail: model.api.thumbnailURL(streamer: stream.author.did),
-                                       isOnTV: model.companion.nowPlaying?.streamer.did == stream.author.did)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            if model.companion.connectedTVName != nil {
-                                Button { model.playOnTV(stream.author) } label: {
-                                    Label("Play on TV", systemImage: "appletv.fill")
-                                }
-                            }
-                            ShareLink(item: model.api.webURL(streamer: stream.author.handle))
-                        }
-                    }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                if section == .videos {
+                    VideoGrid()
+                } else {
+                    liveGrid
                 }
-                .padding()
             }
             .refreshable { await model.refreshStreams() }
             .task(id: model.nodeURL) {
@@ -39,8 +30,19 @@ struct LiveTab: View {
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
-            .navigationTitle("Live")
-            .navigationDestination(for: ProfileRef.self) { StreamScreen(streamer: $0) }
+            .navigationTitle(section.rawValue)
+            #if DEBUG
+            // -SPSection videos: start on Videos. -SPOpenVideo latest|<at-uri>: open a video.
+            .task {
+                if UserDefaults.standard.string(forKey: "SPSection") == "videos" { section = .videos }
+                if let target = UserDefaults.standard.string(forKey: "SPOpenVideo"),
+                   let page = try? await model.api.videos(limit: 24),
+                   let video = page.videos.first(where: { $0.uri == target }) ?? page.videos.first {
+                    path.append(video)
+                }
+            }
+            #endif
+            .streamplaceDestinations()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let tv = model.companion.connectedTVName {
@@ -52,6 +54,32 @@ struct LiveTab: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var liveGrid: some View {
+        if model.streams.isEmpty {
+            emptyState.padding(.top, 80)
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 16)], spacing: 20) {
+            ForEach(model.streams) { stream in
+                NavigationLink(value: stream.author) {
+                    StreamCard(stream: stream, avatar: model.avatars[stream.author.did],
+                               thumbnail: model.api.thumbnailURL(streamer: stream.author.did),
+                               isOnTV: model.companion.nowPlaying?.streamer.did == stream.author.did)
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    if model.companion.connectedTVName != nil {
+                        Button { model.playOnTV(stream.author) } label: {
+                            Label("Play on TV", systemImage: "appletv.fill")
+                        }
+                    }
+                    ShareLink(item: model.api.webURL(streamer: stream.author.handle))
+                }
+            }
+        }
+        .padding()
     }
 
     @ViewBuilder

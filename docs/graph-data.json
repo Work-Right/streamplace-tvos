@@ -439,6 +439,17 @@
       "created_at": "2026-12-10T22:57:28.046642-08:00",
       "updated_at": "2026-12-10T22:57:28.046642-08:00",
       "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"a37c740\",\"confidence\":90}"
+    },
+    {
+      "id": 41,
+      "change_id": "6e53b4a5-9aef-4715-be6d-e7e869687772",
+      "node_type": "action",
+      "title": "Search, follow, offline page + recommendations",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-10T23:02:10.094493-08:00",
+      "updated_at": "2026-12-10T23:02:10.094493-08:00",
+      "metadata_json": "{\"branch\":\"feat/ios-viewer\",\"commit\":\"8891e4d\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -881,6 +892,17 @@
       "weight": 1.0,
       "rationale": "result",
       "created_at": "2026-12-10T22:57:28.053707-08:00"
+    },
+    {
+      "id": 41,
+      "from_node_id": 38,
+      "to_node_id": 41,
+      "from_change_id": "d2a6256f-7890-440e-9e2f-c3eb73ee2376",
+      "to_change_id": "6e53b4a5-9aef-4715-be6d-e7e869687772",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "phase 1 slice 2",
+      "created_at": "2026-12-10T23:02:13.921394-08:00"
     }
   ]
 }

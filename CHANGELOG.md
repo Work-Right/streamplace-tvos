@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Security: don't adopt TV-advertised node for sign-in (#8)
 
 ### Added
+- iOS viewer: search, follow/unfollow, offline state + recommendations (#26)
+- iOS viewer: tabs, stream page (video + chat), PiP, shared playback (#25)
 - Build tvOS Streamplace app with iOS/iPadOS second-screen chat + test infra (#1)
 
 ### Fixed

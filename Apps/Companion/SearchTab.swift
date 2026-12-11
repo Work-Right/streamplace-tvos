@@ -36,7 +36,7 @@ struct SearchTab: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .task(id: query) { await search() }
-            .navigationDestination(for: ProfileRef.self) { StreamScreen(streamer: $0) }
+            .streamplaceDestinations()
             #if DEBUG
             // -SPSearch <text>: prefill the query (simulator screenshots).
             .onAppear { if let q = UserDefaults.standard.string(forKey: "SPSearch"), query.isEmpty { query = q } }

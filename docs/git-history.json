@@ -1,5 +1,13 @@
 [
   {
+    "hash": "8891e4daec8859bcb60324532ff925bfc2725d1f",
+    "short_hash": "8891e4d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:02:02-08:00",
+    "message": "feat(ios): search, follow, and offline streamer pages\n\n- Search tab: handle typeahead via place.stream.live.searchActorsTypeahead\n  (300 ms debounce), avatars from the Bluesky AppView, live badges; lists\n  who's live when the query is empty.\n- Follow/Following on the stream page: state from\n  place.stream.graph.getFollowingUser, writes app.bsky.graph.follow\n  records through the signed-in session. Unfollow refuses any URI that\n  isn't a follow record.\n- Offline/ended streamers show an Offline badge and the node's\n  recommendations. PlaybackController publishes isPlaying.\n- docs/upstream-protocol.md records what the upstream RN app calls.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
     "hash": "a37c740bb0e32055f2e5cfd3698a212ae277f4cd",
     "short_hash": "a37c740",
     "author": "Bryan Guffey",
