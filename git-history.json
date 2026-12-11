@@ -1,0 +1,210 @@
+[
+  {
+    "hash": "00bb9043ce52cae2bcf7e4522639baf11ea0a665",
+    "short_hash": "00bb904",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:40:55-08:00",
+    "message": "fix(ios): address PR-Agent review on the viewer\n\n- unfollow refuses follow URIs from another repo, like unlike does.\n- Follow is hidden until the streamer resolves to a DID, so a\n  handle-only deep link never writes a follow with a handle subject.\n- Ban confirmation says a ban is a Bluesky block from the\n  streamer's account.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "afeda14be94ba1e593b5c11ed167aebea19dea6b",
+    "short_hash": "afeda14",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:24:57-08:00",
+    "message": "fix(ios): address /code-review findings on the viewer\n\n- WebRTC: each connection attempt owns its own peer and observer; a\n  cancelled run returns without counting a failure or closing the new\n  session. A brief `.disconnected` gets a 4 s grace before reconnecting.\n- Chat colour: read place.stream.chat.profile from the user's PDS\n  (resolved via PLC / did:web). The node proxy turns a missing record\n  into a 500, so colour could never be set; now only an explicit\n  RecordNotFound counts as missing, and nothing is overwritten after an\n  ambiguous read.\n- Follows: a follow changed in-app this session isn't overwritten by\n  stale index data, and toggles don't overlap.\n- Likes: page getLikes to find the viewer's like, reload on sign-in,\n  and re-check before liking when the state is unknown.\n- Videos grid: drop pages from a previous node/repo, ignore cancelled\n  requests, reset the loading guard on reload.\n- Moderation permissions follow the listRecords cursor.\n- Chat: show Connecting/Reconnecting; hide blocked users in the pinned\n  message and reply context.\n- PlaybackController.stop() removes its observers and clears the\n  previous problem.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "6589caaf59870f5431d405398031fb134742d35c",
+    "short_hash": "6589caa",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:15:31-08:00",
+    "message": "feat(ios): low-latency WebRTC playback with HLS fallback (ADR 0004)\n\nLive streams now play over WebRTC by default, like upstream: a recvonly\noffer (1 video + 1 audio), ICE gathered (≤1 s, no trickle), AV1 stripped\nand Opus stereo forced, POSTed to place.stream.playback.whep. Offline\nstreamers retry every 5 s. HLS is used when the viewer turns Low Latency\noff (it keeps PiP), when segments carry B-frames, or after two WebRTC\nfailures. Playback-only audio session, so no microphone prompt.\n\n- StreamplaceKit: whepAnswer/whepURL, SDP.removingCodec/forcingOpusStereo,\n  ChatEvent.segment(hasBFrames:), ChatState renditions + segmentHasBFrames.\n  Still no third-party dependencies.\n- iOS target: stasel/WebRTC 158.0.0 (exact).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 13
+  },
+  {
+    "hash": "de24b4af519227036685d8604161348d2aa6acfc",
+    "short_hash": "de24b4a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:11:26-08:00",
+    "message": "feat(ios): chat safety and moderation, chat name colour\n\n- Message menu for other people's messages: Report… (reason + details,\n  com.atproto.moderation.createReport) and Block (app.bsky.graph.block;\n  their messages hide immediately).\n- Streamers and delegated moderators get Pin / Hide / Ban. Permissions come\n  from the streamer's place.stream.moderation.permission records (expired\n  grants ignored); owners write records directly, mods call the node's\n  place.stream.moderation.create{Pin,Gate,Block} procedures, as upstream.\n- Account tab: chat name colour from upstream's 19-colour palette, written\n  to place.stream.chat.profile/self while keeping its other fields. New\n  accounts get a random palette colour, matching upstream.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "eaee849f8d87e7b87cc9a4565614f40c6c9a15d4",
+    "short_hash": "eaee849",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:08:16-08:00",
+    "message": "feat(ios): videos (VOD) with likes, and past streams on offline pages\n\n- Live tab gets a Live / Videos switch. Videos come from\n  place.stream.media.getVideoList with cursor paging; thumbnails via the\n  Bluesky image CDN (DID and CID checked against their alphabets first).\n- Video page: seekable player with PiP, details, follow, and like/unlike\n  (place.stream.like). getLikes has no viewer flag, so the viewer's own\n  like is found in the first 100. Unlike only deletes the viewer's own\n  place.stream.like records.\n- Offline streamer pages list their recent videos.\n- Tests: a per-host URL protocol mock so parallel suites don't race.\n\nKnown: in the iOS Simulator, AVPlayer gives up on the VOD init segment\nfrom cdn.streamplace.com (\"No response for map in 1s\", the playlists use\na 1 s target duration) before the connection opens. The same playlist\nplays with AVFoundation on macOS; needs checking on a device.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "8891e4daec8859bcb60324532ff925bfc2725d1f",
+    "short_hash": "8891e4d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T23:02:02-08:00",
+    "message": "feat(ios): search, follow, and offline streamer pages\n\n- Search tab: handle typeahead via place.stream.live.searchActorsTypeahead\n  (300 ms debounce), avatars from the Bluesky AppView, live badges; lists\n  who's live when the query is empty.\n- Follow/Following on the stream page: state from\n  place.stream.graph.getFollowingUser, writes app.bsky.graph.follow\n  records through the signed-in session. Unfollow refuses any URI that\n  isn't a follow record.\n- Offline/ended streamers show an Offline badge and the node's\n  recommendations. PlaybackController publishes isPlaying.\n- docs/upstream-protocol.md records what the upstream RN app calls.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 12
+  },
+  {
+    "hash": "a37c740bb0e32055f2e5cfd3698a212ae277f4cd",
+    "short_hash": "a37c740",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T22:57:19-08:00",
+    "message": "feat(ios): viewer app shell with stream page, tabs and PiP\n\nThe companion becomes a viewer: Live / Apple TV / Account tabs, a stream\npage with video and chat (stacked on iPhone and iPad portrait, side by\nside on wide screens, video-only in iPhone landscape), Picture in Picture\nand background audio. When the paired TV plays the stream, the page is\nchat-only unless the viewer chooses to watch here too.\n\n- PlaybackController moves to Apps/Shared for both apps.\n- Chat rooms are owned per stream page, not by the model, since the Live\n  and TV tabs can each have one open.\n- Display name is now Streamplace.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 15
+  },
+  {
+    "hash": "e00c6b8ad70634ec3ecce4b31327ad506b14ad56",
+    "short_hash": "e00c6b8",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T22:26:52-08:00",
+    "message": "fix: address PR-Agent review findings\n\n- OAuth refuses cleartext non-loopback nodes (insecureNode): tokens are\n  bearer credentials and a LAN http:// node exposed them\n- TV-advertised node URLs get the same validation as typed ones; node URLs\n  reject query, fragment and userinfo\n- ADR 0003: token is 192-bit (matches code); threat model now states the\n  first-pairing impostor risk explicitly and the PAKE/TLS-PSK fix\n- push-stream.sh creates the stream key file 0600 from the start\n- node.sh warns when publishing wide-open ingest beyond loopback\n- sim.sh --dry-run no longer builds/boots/installs/launches in simulator mode\n\nNot changed: ffmpeg receives the RTMP URL (with key) as an argument; it's a\nlocal single-user dev tool and ffmpeg has no other way to take it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 10
+  },
+  {
+    "hash": "d35e368138023653673075a43868062aaeb75f1c",
+    "short_hash": "d35e368",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:53:21-08:00",
+    "message": "chore: regenerate Info.plists with bundle-ID-derived URL schemes\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 2
+  },
+  {
+    "hash": "5366517b8288cfaf00ebc2e95797e2db25dad38c",
+    "short_hash": "5366517",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:45:21-08:00",
+    "message": "fix(companion): chat 'New messages' pill showed at the bottom and hid the last line\n\nThe at-bottom check relied on a sentinel row's onAppear/onDisappear inside a\nLazyVStack, which misreported on device, so the pill sat over the newest\nmessage. Track the real position with onScrollGeometryChange (visibleRect,\nshort chats count as bottom), count unseen messages while scrolled up\n(\"3 new messages\" / \"Jump to latest\"), and settle on the true bottom after\nthe history burst lays out.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 3
+  },
+  {
+    "hash": "27bd5e1d2df5a4250a6ca9ae33e91ee0ae3df481",
+    "short_hash": "27bd5e1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:41:30-08:00",
+    "message": "fix(companion): keep pairing secrets out of diagnostics logs\n\nState.connected wraps the TV's Welcome, which carries the new pairing token\non first pairing, and the logs interpolated state directly at .public\nprivacy. Logs now use secret-free logDescription for State and Event,\nHello/Welcome redact codes, tokens and proofs in their descriptions, and\nthe unified log marks messages .private. A test asserts no secret appears.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 6
+  },
+  {
+    "hash": "cdeb4c14ea5db0b0848401a7e29844d29e1bd437",
+    "short_hash": "cdeb4c1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:40:09-08:00",
+    "message": "fix(companion): browser failures no longer clobber pairing state\n\nOn hardware the Bonjour browser fails routinely (DefunctConnection after a\nnetwork change), and its handler overwrote the client state with \"Couldn't\nsearch for TVs\" in the middle of code entry, bouncing the user out of\npairing. Browser failures now restart the browser with backoff and only\nset a separate browseError (Local Network denied), shown while searching.\n\nAlso adds CompanionLog: secret-free link diagnostics to the unified log\nand, in DEBUG, to stderr for devicectl --console.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 8
+  },
+  {
+    "hash": "fb94c86db9b5f6f923d77e12abf4ab2f909cae6c",
+    "short_hash": "fb94c86",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T21:23:20-08:00",
+    "message": "fix(sim): register new devices when provisioning with the ASC API key\n\n-allowProvisioningUpdates alone doesn't add an unregistered device to the\naccount, so the first device build failed with \"isn't registered in your\ndeveloper account\".\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "c46c24415ea4a3ede4f3ee7ca0088729737d7a83",
+    "short_hash": "c46c244",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T20:56:41-08:00",
+    "message": "docs: changelog for template sync and macOS runners\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 1
+  },
+  {
+    "hash": "023199abba1a79c5efc594ae5f7dc5cf2a9caeb2",
+    "short_hash": "023199a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T20:05:05-08:00",
+    "message": "fix(runners): disable guest sshd via launchctl; don't restart running VMs\n\nsystemsetup -setremotelogin needs Full Disk Access in the guest.\nstart_agent raced the async bootout (bootstrap error 5) and restarted\nVMs that were already running.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 2
+  },
+  {
+    "hash": "7c92494369a6620b7d1db8d75e7214ecb882ddbe",
+    "short_hash": "7c92494",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:40:16-08:00",
+    "message": "ci: self-hosted macOS runners in Tart VMs; private repos build there\n\nrunners.sh up|status|down manages two Tart macOS VMs on the Mac mini,\neach registering an org-level runner (labels macmini, tart). build.yml\nruns on them for private repos and on hosted macos-26 for public ones.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "f6f383d5edbe0592c02b779ce5884eb4cefa77b2",
+    "short_hash": "f6f383d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:34:39-08:00",
+    "message": "ci: build and test on macos-26, adapted from upstream's ios job\n\nRuns the StreamplaceKit suite and generic-simulator builds of both apps.\nUpstream's Go, Docker, Android, golangci-lint, tangled mirror and\nadd-to-project workflows don't apply to this repo and are not ported.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "fa93c5c7a75274ff33e8b3d5fba4815ff76613aa",
+    "short_hash": "fa93c5c",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T19:33:12-08:00",
+    "message": "chore: sync with project-template (gitignore, .deciduous/.gitkeep)\n\nDrops the '.deciduous/' line deciduous init appended, which also\nignored the template's .deciduous/.gitkeep.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "e02e824f02652fb02d219df72c247121cb75021f",
+    "short_hash": "e02e824",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T18:39:19-08:00",
+    "message": "feat(signing): xcconfig-based Team ID and sim.sh --device for real hardware\n\n- Config/Signing.xcconfig (automatic signing) includes the gitignored\n  Config/Local.xcconfig holding DEVELOPMENT_TEAM; example file committed\n- scripts/sim.sh --device: finds paired Apple TV / iPhone via devicectl,\n  builds with -allowProvisioningUpdates authenticating with the App Store\n  Connect API key from 1Password (temp .p8, removed on exit), installs and\n  launches with devicectl; --local maps to the Mac's LAN address; --dry-run\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "0458354f71bf30e70cb89aaed021b99bb312d1f2",
+    "short_hash": "0458354",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:55:52-08:00",
+    "message": "fix(companion): evict oldest pending connection instead of refusing new ones\n\nA shared cap on unauthenticated connections let a few LAN hosts fill every\nslot and lock a real phone out. Over a cap, the TV now evicts the oldest\npending connection (per host group, then globally), groups IPv6 peers by\n/64, and drops peers that don't authenticate within 5 s.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "07c001e646424db018251e3ef2de686a072b9775",
+    "short_hash": "07c001e",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:54:11-08:00",
+    "message": "fix: address /code-review findings\n\n- TV: switching channels from the phone no longer stops playback (cover\n  onDismiss only stops when the user dismissed it)\n- TV: player recovers when an ended stream goes live again; handles a room\n  that is already ended on open\n- Companion server: rejected connections are actually cancelled (wrapper was\n  freed before the send completed); 10 s handshake timeout; caps on pending\n  connections per host (4) and overall (32)\n- Companion client: auto-reconnects with backoff after a dropped link\n  (background, Wi-Fi blip, TV restart) instead of staying failed\n- Auth: only invalid_grant on refresh signs the user out; transient nonce /\n  DPoP / server errors keep the session\n- OAuth: require RFC 9207 iss on the callback (oatproxy always sends it)\n- Chat send resolves a handle-only streamer to a DID before writing the record\n- Links keep balanced closing brackets; TV settings treat localhost and\n  bracketed IPv6 as plain-HTTP LAN; thumbnailURL doc fix\n- scripts: bash 3.2-safe empty array expansion under set -u\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 14
+  },
+  {
+    "hash": "3aaabd17e67dc260c02942a23bbb49528291d197",
+    "short_hash": "3aaabd1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:43:44-08:00",
+    "message": "feat(infra): local Streamplace node, RTMP test-stream push, simulator runner\n\n- infra/node.sh: ghcr.io/streamplace/streamplace in Docker on 127.0.0.1:38080\n  (+RTMP 1935) with the built-in test stream, wide-open ingest, no firehose,\n  loopback OAuth for the companion's bundle id; optional SP_SYNDICATE\n- infra/push-stream.sh: ffmpeg test pattern or looped file over RTMP with a\n  persisted secp256k1 stream key; falls back to ffmpeg in Docker\n- scripts/sim.sh: build/install/launch TV and companion in simulators with\n  --local / --play-test / --pair / --show-pairing\n\nVerified: TV sim plays the local node's test stream with live chat socket.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
+    "hash": "42df60f2607eb88ef764d94bcdbdc063e32b3394",
+    "short_hash": "42df60f",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:39:21-08:00",
+    "message": "fix(companion): pin OAuth sign-in to the Settings node, never the TV's\n\nA paired TV advertises its node URL in nowPlaying/welcome and the phone\nadopts it for browsing and chat reads. Sign-in previously used that same\nURL, so a malicious paired TV could steer the user's OAuth login to a node\nit controls. Sign-in now uses signInNodeURL, which only Settings changes.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
+    "hash": "44f03c817a3d5da1be3bdeb261d6c10aaeee44f2",
+    "short_hash": "44f03c8",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:37:17-08:00",
+    "message": "feat(companion): iOS/iPadOS second-screen app — pair, follow TV, live chat, sign in, remote\n\n- NavigationSplitView (iPad sidebar+detail, iPhone stack)\n- Discovers TVs over Bonjour, 6-digit pairing, token-proof reconnect\n- Follows the TV's now-playing into its chat; Play on TV / chat overlay /\n  stop remote controls; browse live streams on the TV's node\n- Chat with replies, delete own messages, scroll-follow, pinned\n- Sign in via node OAuth in ASWebAuthenticationSession; Keychain session\n- Exact-host link matching for tappable facets\n\nVerified end to end across tvOS + iOS simulators against stream.place:\npairing, reconnect, phone→TV play command, synced chat.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 8
+  },
+  {
+    "hash": "efa71100f402432da57e7244bd1487ae0daba509",
+    "short_hash": "efa7110",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:18:32-08:00",
+    "message": "fix(kit): harden companion pairing against brute force and impersonation\n\n- Codes are only accepted while the TV shows its pairing screen, rotate on\n  every wrong guess, and lock pairing for 60s after 5 misses.\n- Returning devices authenticate by HMAC challenge-response; the token\n  never crosses the wire after pairing. The TV proves possession back so\n  the phone won't trust an impostor squatting on the Bonjour name.\n- Tokens are keyed by the TV's stable ID (advertised in TXT), not its name.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
+    "hash": "2accddeeefbdc794b4651d7d50264b8dbc4d89f8",
+    "short_hash": "2accdde",
+    "author": "Bryan Guffey",
+    "date": "2026-12-10T17:13:18-08:00",
+    "message": "feat(kit): StreamplaceKit package with livestream models and TV↔phone companion protocol\n\nBonjour-advertised TCP server on the TV, browser/client on iOS, with\ncode-based pairing, persisted device tokens, now-playing broadcast and\nremote commands. Length-prefixed JSON framing (NWProtocolWebSocket's\nhandshake was unreliable for peer connections).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 9
+  }
+]
