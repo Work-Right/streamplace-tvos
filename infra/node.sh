@@ -17,6 +17,7 @@
 #                  only enabled on loopback, so sign-in needs the default.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../scripts/bundle-ids.sh
 NAME=sp-tvos-node
 IMAGE="${SP_IMAGE:-ghcr.io/streamplace/streamplace:latest}"
 BIND="${SP_BIND:-127.0.0.1}"
@@ -48,7 +49,7 @@ case "${1:-up}" in
       -e SP_TEST_STREAM=true \
       -e SP_WIDE_OPEN=true \
       -e SP_NO_FIREHOSE="${SP_NO_FIREHOSE:-true}" \
-      -e SP_APP_BUNDLE_ID=place.stream.workright.companion \
+      -e SP_APP_BUNDLE_ID="$COMPANION_BUNDLE_ID" \
       ${SP_SYNDICATE:+-e SP_SYNDICATE="$SP_SYNDICATE"} \
       ${oauth_env[@]+"${oauth_env[@]}"} \
       "$IMAGE" >/dev/null

@@ -127,12 +127,12 @@ struct AuthPrimitiveTests {
     }
 
     @Test func redirectURIs() {
-        let prod = OAuthClient(nodeURL: URL(string: "https://stream.place")!, appScheme: "place.stream.workright.companion")
+        let prod = OAuthClient(nodeURL: URL(string: "https://stream.place")!, appScheme: "place.stream.companion")
         #expect(prod.redirectURI == "https://stream.place/api/app-return")
         #expect(!prod.isLoopback)
-        let local = OAuthClient(nodeURL: URL(string: "http://localhost:38080")!, appScheme: "place.stream.workright.companion")
+        let local = OAuthClient(nodeURL: URL(string: "http://localhost:38080")!, appScheme: "place.stream.companion")
         #expect(local.isLoopback)
-        #expect(local.redirectURI == "http://127.0.0.1:38080/app-return/place.stream.workright.companion")
+        #expect(local.redirectURI == "http://127.0.0.1:38080/app-return/place.stream.companion")
     }
 }
 
@@ -234,7 +234,7 @@ struct OAuthFlowTests {
     @Test func fullLoginThenSendWithRefresh() async throws {
         Self.installHandler()
         let http = MockURLProtocol.session()
-        let client = OAuthClient(nodeURL: Self.node, appScheme: "place.stream.workright.companion", session: http)
+        let client = OAuthClient(nodeURL: Self.node, appScheme: "place.stream.companion", session: http)
 
         let pending = try await client.beginLogin(handle: " @me.test ")
         #expect(pending.callbackScheme == "tv.aquareum")
@@ -293,7 +293,7 @@ struct OAuthFlowTests {
     /// authorization request. Opt in with SP_LIVE_TESTS=1.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SP_LIVE_TESTS"] == "1"))
     func liveParAgainstStreamPlace() async throws {
-        let client = OAuthClient(nodeURL: URL(string: "https://stream.place")!, appScheme: "place.stream.workright.companion")
+        let client = OAuthClient(nodeURL: URL(string: "https://stream.place")!, appScheme: "place.stream.companion")
         let pending = try await client.beginLogin(handle: "bsky.app")
         #expect(pending.authorizeURL.host == "stream.place")
         #expect(pending.callbackScheme == "tv.aquareum")

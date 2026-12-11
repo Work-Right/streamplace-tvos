@@ -17,7 +17,7 @@ final class CompanionModel {
     // Account
     private(set) var authClient: AuthenticatedClient?
     private(set) var me: Author?
-    private let sessionStore = KeychainSessionStore()
+    private let sessionStore = KeychainSessionStore(service: "\(CompanionModel.appScheme).session")
 
     // Chat
     /// The streamer whose chat is open. It follows the TV, or a stream picked on the phone.
@@ -32,7 +32,9 @@ final class CompanionModel {
     private(set) var avatars: [String: Author] = [:]
     private(set) var browseError: String?
 
-    static let appScheme = "place.stream.workright.companion"
+    /// The companion's bundle ID doubles as its OAuth return URL scheme
+    /// (registered in Info.plist from PRODUCT_BUNDLE_IDENTIFIER).
+    static let appScheme = Bundle.main.bundleIdentifier ?? "place.stream.companion"
 
     init() {
         let node = NodeSettings.current

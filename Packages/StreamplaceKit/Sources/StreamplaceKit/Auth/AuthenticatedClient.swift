@@ -14,7 +14,7 @@ public struct KeychainSessionStore: SessionStore {
     private let service: String
     private let account: String
 
-    public init(service: String = "place.stream.workright.session", account: String = "default") {
+    public init(service: String = "place.stream.session", account: String = "default") {
         self.service = service
         self.account = account
     }

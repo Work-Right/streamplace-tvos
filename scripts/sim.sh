@@ -26,6 +26,7 @@
 # the node with SP_BIND=0.0.0.0; the Mac's LAN address is used automatically.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/bundle-ids.sh
 
 which=both
 case "${1:-}" in tv|phone|both) which=$1; shift ;; esac
@@ -150,7 +151,7 @@ if (( device )); then
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
     (( show_pairing )) && args+=(-SPShowPairing YES)
-    device_run "$tv" "$DD/Build/Products/Debug-appletvos/StreamplaceTV.app" place.stream.workright.tv ${args[@]+"${args[@]}"}
+    device_run "$tv" "$DD/Build/Products/Debug-appletvos/StreamplaceTV.app" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   if [[ $which != tv ]]; then
     read -r phone phone_name <<<"$(device_for iOS "${PHONE_DEVICE:-}")" || true
@@ -159,7 +160,7 @@ if (( device )); then
     (( build )) && build_app StreamplaceCompanion "$phone" "${sign_args[@]}"
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/StreamplaceCompanion.app" place.stream.workright.companion ${args[@]+"${args[@]}"}
+    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/StreamplaceCompanion.app" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   exit 0
 fi
@@ -171,8 +172,8 @@ if [[ $which != phone ]]; then
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
   (( show_pairing )) && args+=(-SPShowPairing YES)
-  xcrun simctl terminate "$tv" place.stream.workright.tv 2>/dev/null || true
-  xcrun simctl launch "$tv" place.stream.workright.tv ${args[@]+"${args[@]}"}
+  xcrun simctl terminate "$tv" "$TV_BUNDLE_ID" 2>/dev/null || true
+  xcrun simctl launch "$tv" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi
 
 if [[ $which != tv ]]; then
@@ -181,6 +182,6 @@ if [[ $which != tv ]]; then
   xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-  xcrun simctl terminate "$phone" place.stream.workright.companion 2>/dev/null || true
-  xcrun simctl launch "$phone" place.stream.workright.companion ${args[@]+"${args[@]}"}
+  xcrun simctl terminate "$phone" "$COMPANION_BUNDLE_ID" 2>/dev/null || true
+  xcrun simctl launch "$phone" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
 fi
