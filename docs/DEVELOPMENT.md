@@ -215,6 +215,7 @@ TV_DEVICE="Living Room Apple TV" PHONE_DEVICE="Bryan's iPhone" scripts/sim.sh --
     ```sh
     SP_BIND=0.0.0.0 infra/node.sh up
     ```
+  - ⚠️ This exposes the node's HTTP API (`:38080`) and RTMP ingest (`:1935`) to every host on the network, over plain HTTP and with the dev node's open defaults. Only do it on a trusted network, and run `infra/node.sh down` when you're done.
   - Run `scripts/sim.sh --device --local` (automatically substitutes your Mac's LAN IP from `en0`/`en1`) or enter `http://<mac-ip>:38080` in each app's Settings.
   - Plain-HTTP OAuth (`SP_DEV_PUBLIC_OAUTH`) is only enabled on `127.0.0.1`. On real hardware pointing at a LAN IP, keep the companion's sign-in server (in the **Account** tab) set to `https://stream.place` (or another HTTPS node).
 - **WebRTC audio on iPhone/iPad**: `Apps/Companion/PlayoutOnlyAudioDevice.swift` provides a receive-only `RemoteIO` audio device so WebRTC playback never activates the microphone (iOS kills physical-device builds that touch the mic without `NSMicrophoneUsageDescription`, whereas the simulator does not enforce this).
