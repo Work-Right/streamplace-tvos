@@ -356,3 +356,32 @@ enum ISO8601 {
         lock.withLock { withFraction.string(from: date) }
     }
 }
+
+extension Facet {
+    /// The `String` range this facet covers, or nil if its UTF-8 byte offsets
+    /// are out of bounds or don't land on Character boundaries. Facets come
+    /// from other users' records, so they must never be trusted to be valid.
+    public func range(in text: String) -> Range<String.Index>? {
+        let s = index.byteStart, e = index.byteEnd
+        let utf8 = text.utf8
+        guard s >= 0, e > s, e <= utf8.count else { return nil }
+        let lowerUTF8 = utf8.index(utf8.startIndex, offsetBy: s)
+        let upperUTF8 = utf8.index(utf8.startIndex, offsetBy: e)
+        guard let lower = lowerUTF8.samePosition(in: text),
+              let upper = upperUTF8.samePosition(in: text) else { return nil }
+        return lower..<upper
+    }
+}
+
+extension Facet.Feature {
+    /// A link that is safe to open: http(s) only, and only when the visible
+    /// text names the same host (so "bank.com" can't point at evil.example).
+    public func safeLinkURL(visibleText: String) -> URL? {
+        guard case .link(let uri) = self, let url = URL(string: uri),
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = url.host()?.lowercased(), !host.isEmpty else { return nil }
+        let shown = visibleText.lowercased()
+        let bareHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        return shown.contains(bareHost) ? url : nil
+    }
+}

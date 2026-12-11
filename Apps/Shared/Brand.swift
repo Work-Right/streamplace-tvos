@@ -112,25 +112,23 @@ extension ChatMessage {
         let text = record.text
         var out = AttributedString(text)
         guard let facets = record.facets, !facets.isEmpty else { return out }
-        let bytes = Array(text.utf8)
         for facet in facets {
-            let s = facet.index.byteStart, e = facet.index.byteEnd
-            guard s >= 0, e <= bytes.count, s < e,
-                  let lower = String(bytes: bytes[0..<s], encoding: .utf8)?.count,
-                  let length = String(bytes: bytes[s..<e], encoding: .utf8)?.count else { continue }
-            let start = out.index(out.startIndex, offsetByCharacters: lower)
-            let end = out.index(start, offsetByCharacters: length)
+            // Skip facets whose byte offsets are invalid rather than trusting them.
+            guard let stringRange = facet.range(in: text),
+                  let range = Range<AttributedString.Index>(stringRange, in: out) else { continue }
+            let visible = String(text[stringRange])
             for feature in facet.features {
                 switch feature {
-                case .link(let uri):
-                    out[start..<end].foregroundColor = Brand.accent
-                    // Links are tappable on iPhone/iPad; tvOS has no browser.
-                    if Self.linksAreTappable, let url = URL(string: uri) { out[start..<end].link = url }
-                case .mention:
-                    out[start..<end].foregroundColor = Brand.accent
-                    out[start..<end].inlinePresentationIntent = .stronglyEmphasized
-                case .tag:
-                    out[start..<end].foregroundColor = Brand.accent
+                case .link:
+                    out[range].foregroundColor = Brand.accent
+                    // Links are tappable on iPhone/iPad only (tvOS has no browser),
+                    // and only for http(s) URLs whose host matches the visible text.
+                    if Self.linksAreTappable, let url = feature.safeLinkURL(visibleText: visible) {
+                        out[range].link = url
+                    }
+                case .mention, .tag:
+                    out[range].foregroundColor = Brand.accent
+                    out[range].inlinePresentationIntent = .stronglyEmphasized
                 case .unknown:
                     break
                 }

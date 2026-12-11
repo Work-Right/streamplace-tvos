@@ -142,3 +142,40 @@ struct APITests {
         #expect(throws: StreamplaceError.self) { try StreamplaceAPI.normalizeNodeURL("") }
     }
 }
+
+@Suite("Facet safety")
+struct FacetSafetyTests {
+    @Test func validRangesMap() {
+        let text = "hi 👋🏽 @a.test"
+        let f = Facet(index: .init(byteStart: 12, byteEnd: 19), features: [.mention(did: "d")])
+        let r = f.range(in: text)
+        #expect(r.map { String(text[$0]) } == "@a.test")
+    }
+
+    @Test func hostileRangesAreRejected() {
+        let text = "a👋🏽b" // the emoji + skin tone is 8 UTF-8 bytes, one Character
+        // Splits inside the 4-byte wave scalar.
+        #expect(Facet(index: .init(byteStart: 0, byteEnd: 3), features: []).range(in: text) == nil)
+        // Splits between the wave and its skin-tone modifier (a scalar but not a Character boundary).
+        #expect(Facet(index: .init(byteStart: 1, byteEnd: 5), features: []).range(in: text) == nil)
+        // Out of bounds, negative, and empty/inverted.
+        #expect(Facet(index: .init(byteStart: 0, byteEnd: 999), features: []).range(in: text) == nil)
+        #expect(Facet(index: .init(byteStart: -1, byteEnd: 1), features: []).range(in: text) == nil)
+        #expect(Facet(index: .init(byteStart: 2, byteEnd: 2), features: []).range(in: text) == nil)
+        #expect(Facet(index: .init(byteStart: 3, byteEnd: 1), features: []).range(in: text) == nil)
+        // Whole emoji is fine.
+        #expect(Facet(index: .init(byteStart: 1, byteEnd: 9), features: []).range(in: text).map { String(text[$0]) } == "👋🏽")
+    }
+
+    @Test func linkSafety() {
+        let ok = Facet.Feature.link(uri: "https://www.example.com/x")
+        #expect(ok.safeLinkURL(visibleText: "example.com/x") != nil)
+        #expect(ok.safeLinkURL(visibleText: "https://www.example.com/x") != nil)
+        // Visible text names a different site.
+        #expect(Facet.Feature.link(uri: "https://evil.example").safeLinkURL(visibleText: "mybank.com") == nil)
+        // Non-web schemes are never tappable.
+        #expect(Facet.Feature.link(uri: "javascript:alert(1)").safeLinkURL(visibleText: "javascript:alert(1)") == nil)
+        #expect(Facet.Feature.link(uri: "tel:123").safeLinkURL(visibleText: "tel:123") == nil)
+        #expect(Facet.Feature.mention(did: "d").safeLinkURL(visibleText: "x") == nil)
+    }
+}
