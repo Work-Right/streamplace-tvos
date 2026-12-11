@@ -305,8 +305,11 @@ public enum ChatEvent: Sendable, Equatable {
             let r = try d.decode(Renditions.self, from: data)
             return .renditions(r.renditions.map(\.name))
         case "place.stream.segment":
-            let seg = (try? d.decode(Segment.self, from: data))
-            return .segment(hasBFrames: seg?.video?.contains { $0.bframes == true } ?? false)
+            // A segment we can't read says nothing either way: ignore it and keep
+            // the last known value rather than declaring the stream WebRTC-safe.
+            // (`video` is optional in the lexicon: an audio-only segment has no B-frames.)
+            guard let seg = try? d.decode(Segment.self, from: data) else { return nil }
+            return .segment(hasBFrames: seg.video?.contains { $0.bframes == true } ?? false)
         default:
             return nil
         }

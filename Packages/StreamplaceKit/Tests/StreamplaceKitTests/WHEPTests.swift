@@ -87,5 +87,12 @@ struct WHEPTests {
         #expect(state.segmentHasBFrames)
         state.apply(.renditions(["source", "720p", "audio"]))
         #expect(state.renditions == ["source", "720p", "audio"])
+
+        // A segment we can't read doesn't clear what we knew.
+        let garbled = try ChatEvent.decode(Data(#"{"$type":"place.stream.segment","video":"nope"}"#.utf8))
+        let badFlag = try ChatEvent.decode(Data(#"{"$type":"place.stream.segment","video":[{"bframes":"yes"}]}"#.utf8))
+        #expect(garbled == nil)
+        #expect(badFlag == nil)
+        #expect(state.segmentHasBFrames)
     }
 }
