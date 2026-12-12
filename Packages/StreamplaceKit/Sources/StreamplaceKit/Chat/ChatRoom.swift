@@ -34,14 +34,17 @@ public final class ChatRoom {
     public func start() {
         guard runTask == nil else { return }
         connection = .connecting
-        let url = api.websocketURL(streamer: streamer)
+        let api = self.api
+        let streamer = self.streamer
         let session = self.session
         // Runs on the main actor; `receive()` suspends, so the UI isn't blocked.
         runTask = Task { [weak self] in
             var attempt = 0
+            // The teleport to ask the node to restore on the next connect.
+            var resume: StrongRef?
             while !Task.isCancelled {
                 guard self != nil else { return } // room was released
-                let task = session.webSocketTask(with: url)
+                let task = session.webSocketTask(with: api.websocketURL(streamer: streamer, resumeTeleport: resume))
                 task.maximumMessageSize = 4 << 20
                 self?.socket = task
                 task.resume()
@@ -69,6 +72,12 @@ public final class ChatRoom {
                     task.cancel(with: .goingAway, reason: nil)
                 }
                 if Task.isCancelled { break }
+                // Keep an earlier hint if this attempt failed before the snapshot.
+                if receivedAny { resume = nil }
+                if let t = self?.state.activeTeleport, let uri = t.uri, let cid = t.cid {
+                    resume = StrongRef(uri: uri, cid: cid)
+                }
+                self?.state.connectionLost()
                 attempt += 1
                 self?.setConnection(.reconnecting(attempt: attempt))
                 // 1s, 2s, 4s … capped at 30s, with jitter.
