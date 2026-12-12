@@ -80,14 +80,19 @@ public struct TeleportArrival: Sendable, Hashable, Decodable {
 
     /// The announcement as a system chat message. Its URI comes from the
     /// teleport record, so the live event and the replay on connect merge.
-    public var systemMessage: ChatMessage {
+    public var systemMessage: ChatMessage { systemMessage(receivedAt: Date()) }
+
+    func systemMessage(receivedAt: Date) -> ChatMessage {
         let id = teleportUri.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? teleportUri
+        // `startsAt` comes from another user's record: if it doesn't parse, place
+        // the notice now rather than at the very top, where the history cap drops it.
+        let at = ISO8601.parse(startsAt) != nil ? startsAt : ISO8601.format(receivedAt)
         return ChatMessage(
             uri: "at://\(ChatMessage.systemDID)/place.stream.chat.message/teleport-\(id)",
             cid: "system-teleport-\(id)",
             author: Author(did: ChatMessage.systemDID, handle: "notification", displayName: "Streamplace"),
-            record: ChatMessageRecord(text: announcement, createdAt: startsAt, streamer: "system", facets: nil, reply: nil),
-            indexedAt: startsAt,
+            record: ChatMessageRecord(text: announcement, createdAt: at, streamer: "system", facets: nil, reply: nil),
+            indexedAt: at,
             chatProfile: ChatProfile(color: RGB(red: 128, green: 128, blue: 128), selfLabels: nil)
         )
     }

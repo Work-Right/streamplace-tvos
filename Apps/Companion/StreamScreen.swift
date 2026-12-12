@@ -14,7 +14,14 @@ struct StreamScreen: View {
     let streamer: ProfileRef
     /// Where a teleport sent this screen, replacing `streamer`.
     @State private var teleportedTo: ProfileRef?
+    /// The node the source stream came from: the teleport target lives there too,
+    /// even before the TV (if it's the source of that node) reports its new channel.
+    @State private var teleportNode: URL?
+    /// Set when a teleport fired while the TV played the source and this phone was
+    /// chat-only: stay chat-only until the TV switches too, rather than start video.
+    @State private var awaitingTVTeleport = false
     private var current: ProfileRef { teleportedTo ?? streamer }
+    private var nodeURL: URL { teleportNode ?? model.nodeURL(for: current) }
     @Environment(CompanionModel.self) private var model
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
@@ -69,9 +76,22 @@ struct StreamScreen: View {
         .toolbar { toolbar }
         .task(id: current.did) { await run() }
         // The streamer is sending everyone elsewhere: count down, then follow.
-        .teleportWatcher(room?.state.activeTeleport, currentDID: room?.state.streamer?.did ?? current.did,
-                         api: StreamplaceAPI(nodeURL: model.nodeURL(for: current))) { target in
+        // A teleport to someone this viewer blocked is ignored: they stay put.
+        .teleportWatcher(room?.state.activeTeleport.flatMap { model.blockedLocally.contains($0.target) ? nil : $0 },
+                         currentDID: room?.state.streamer?.did ?? current.did,
+                         api: StreamplaceAPI(nodeURL: nodeURL)) { target in
+            if isOnTV, !watchHereToo { awaitingTVTeleport = true }
+            teleportNode = room?.api.nodeURL ?? nodeURL
             teleportedTo = target
+        }
+        .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
+            if did == current.did { awaitingTVTeleport = false }
+        }
+        // If the TV never follows (it was switched away, or disconnected), stop waiting.
+        .task(id: awaitingTVTeleport) {
+            guard awaitingTVTeleport else { return }
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled { awaitingTVTeleport = false }
         }
         .onChange(of: showsLocalVideo) { _, show in
             if show { startPlayback() } else { stopPlayback() }
@@ -102,7 +122,7 @@ struct StreamScreen: View {
     /// Opens the chat socket and starts video for as long as the screen is shown.
     private func run() async {
         let did = current.did
-        let room = model.makeChatRoom(for: current, nodeURL: model.nodeURL(for: current))
+        let room = model.makeChatRoom(for: current, nodeURL: nodeURL)
         self.room = room
         room.start()
         #if DEBUG
@@ -118,7 +138,7 @@ struct StreamScreen: View {
     }
 
     private func startPlayback() {
-        let api = StreamplaceAPI(nodeURL: model.nodeURL(for: current))
+        let api = StreamplaceAPI(nodeURL: nodeURL)
         if usesWebRTC {
             playback.stop()
             webrtc.start(api: api, streamer: current.did)
@@ -144,8 +164,12 @@ struct StreamScreen: View {
 
     // MARK: Pieces
 
-    private var isOnTV: Bool { model.companion.nowPlaying?.streamer.did == current.did }
-    private var showsLocalVideo: Bool { !isOnTV || watchHereToo }
+    private var isOnTV: Bool {
+        guard let tv = model.companion.nowPlaying?.streamer.did else { return false }
+        // The TV may follow a teleport a moment before this screen does.
+        return tv == current.did || tv == room?.state.activeTeleport?.target
+    }
+    private var showsLocalVideo: Bool { !(isOnTV || awaitingTVTeleport) || watchHereToo }
     private var isOffline: Bool { showsLocalVideo && (problem == .offline || problem == .ended) }
 
     /// Live if the node lists them or our player is playing; offline if the
@@ -201,7 +225,7 @@ struct StreamScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            ShareLink(item: StreamplaceAPI(nodeURL: model.nodeURL(for: current)).webURL(streamer: current.handle)) {
+            ShareLink(item: StreamplaceAPI(nodeURL: nodeURL).webURL(streamer: current.handle)) {
                 Image(systemName: "square.and.arrow.up").accessibilityLabel("Share stream")
             }
             Menu {

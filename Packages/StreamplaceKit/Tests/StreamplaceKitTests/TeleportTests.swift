@@ -125,3 +125,21 @@ struct TeleportTests {
         #expect(api.websocketURL(streamer: "did:plc:abc").query == nil)
     }
 }
+
+@Suite("Teleport edge cases")
+struct TeleportEdgeTests {
+    @Test func canceledVersionBlocksFrameWithoutCID() {
+        var state = ChatState()
+        state.apply(.teleportCanceled(uri: "at://s/place.stream.live.teleport/1", cid: "v1"))
+        state.apply(.teleport(Teleport(uri: "at://s/place.stream.live.teleport/1", cid: nil, target: "did:plc:t", startsAt: Date())))
+        #expect(state.activeTeleport == nil)
+    }
+
+    @Test func unparseableArrivalTimeLandsNow() {
+        let arrival = TeleportArrival(teleportUri: "at://x", source: Author(did: "did:plc:s", handle: "s.test"),
+                                      viewerCount: 2, startsAt: "soon")
+        let now = Date()
+        let msg = arrival.systemMessage(receivedAt: now)
+        #expect(abs(msg.sortDate.timeIntervalSince(now)) < 1)
+    }
+}

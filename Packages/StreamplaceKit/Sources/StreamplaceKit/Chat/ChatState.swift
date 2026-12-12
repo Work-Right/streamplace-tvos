@@ -60,8 +60,15 @@ public struct ChatState: Sendable, Equatable {
         case .segment(let hasBFrames):
             segmentHasBFrames = hasBFrames
         case .teleport(let t):
-            if let uri = t.uri, canceledTeleports.contains(uri) { return }
-            if let v = t.version, canceledTeleports.contains(v) { return }
+            if let uri = t.uri {
+                if canceledTeleports.contains(uri) { return }
+                if let v = t.version {
+                    if canceledTeleports.contains(v) { return }
+                } else if canceledTeleports.contains(where: { $0.hasPrefix("\(uri)#") }) {
+                    // No CID to tell versions apart: any canceled version counts.
+                    return
+                }
+            }
             activeTeleport = t
         case .teleportCanceled(let uri, let cid):
             let version = cid.map { "\(uri)#\($0)" } ?? uri
@@ -72,6 +79,8 @@ public struct ChatState: Sendable, Equatable {
                 }
             }
             // A cancellation without a CID cancels every version of the record.
+            // A teleport without a URI can't be matched, so any cancellation ends
+            // it (as upstream does): stopping a countdown is the safe mistake.
             if let active = activeTeleport,
                active.uri == nil || active.uri == uri,
                active.cid == nil || cid == nil || active.cid == cid {

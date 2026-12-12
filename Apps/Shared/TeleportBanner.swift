@@ -22,8 +22,10 @@ private struct TeleportWatcher: ViewModifier {
     let alignment: Alignment
     let go: (ProfileRef) -> Void
     @State private var target: Author?
-    /// When this countdown was first shown, for the progress bar.
+    /// When this countdown was first shown, for the progress bar. Kept when the
+    /// same teleport comes back after a reconnect.
     @State private var shownAt = Date()
+    @State private var shownFor: Teleport?
 
     func body(content: Content) -> some View {
         content
@@ -43,13 +45,34 @@ private struct TeleportWatcher: ViewModifier {
             // The countdown. A cancellation clears `teleport`, which cancels this task.
             .task(id: teleport) {
                 guard let teleport else { return }
-                shownAt = Date()
+                if shownFor != teleport {
+                    shownFor = teleport
+                    shownAt = Date()
+                }
                 let wait = teleport.startsAt.timeIntervalSinceNow
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
                 guard !Task.isCancelled else { return }
-                let handle = target?.did == teleport.target ? target?.handle : nil
+                // The new screen's title and share link want a handle: give a slow
+                // lookup (e.g. right after a reconnect) a moment, but don't hang on it.
+                var handle = target?.did == teleport.target ? target?.handle : nil
+                if handle == nil {
+                    handle = await Self.handle(of: teleport.target, api: api, timeout: .seconds(3))
+                }
+                guard !Task.isCancelled else { return }
                 go(ProfileRef(did: teleport.target, handle: handle ?? teleport.target))
             }
+    }
+}
+
+extension TeleportWatcher {
+    static func handle(of did: String, api: StreamplaceAPI, timeout: Duration) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask { try? await api.profiles(dids: [did])[did]?.handle }
+            group.addTask { try? await Task.sleep(for: timeout); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 }
 
@@ -137,12 +160,16 @@ private struct HazardStripes: View {
 }
 
 #if DEBUG
+@MainActor private var fakeTeleportUsed = false
+
 extension ChatRoom {
     /// `-SPFakeTeleport <did>`: pretend this stream's streamer started a
-    /// 20-second teleport to that DID (simulator testing). Used once per launch.
+    /// 20-second teleport to that DID (simulator testing). Used once per launch:
+    /// launch arguments can't be removed from UserDefaults, so a flag tracks it.
     func simulateTeleportIfRequested() {
-        guard let target = UserDefaults.standard.string(forKey: "SPFakeTeleport"), target.hasPrefix("did:") else { return }
-        UserDefaults.standard.removeObject(forKey: "SPFakeTeleport")
+        guard !fakeTeleportUsed, let target = UserDefaults.standard.string(forKey: "SPFakeTeleport"),
+              target.hasPrefix("did:") else { return }
+        fakeTeleportUsed = true
         simulate(.teleport(Teleport(uri: "at://\(streamer)/place.stream.live.teleport/debug", cid: "debug",
                                     target: target, startsAt: Date().addingTimeInterval(20))))
     }

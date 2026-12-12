@@ -615,6 +615,17 @@
       "created_at": "2026-12-12T12:46:28.146058-08:00",
       "updated_at": "2026-12-12T12:46:28.146058-08:00",
       "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"confidence\":85}"
+    },
+    {
+      "id": 57,
+      "change_id": "5a51eed2-0168-4555-ab5d-4481aaf2bbdd",
+      "node_type": "action",
+      "title": "Implemented viewer teleport: kit reducer + TV/iOS banner and auto-switch",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-12T12:54:08.400324-08:00",
+      "updated_at": "2026-12-12T12:54:08.400324-08:00",
+      "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"commit\":\"bccafcc\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -1233,6 +1244,17 @@
       "weight": 1.0,
       "rationale": "rejected: TV never holds credentials; streamers drive teleports from dashboard",
       "created_at": "2026-12-12T12:46:30.452122-08:00"
+    },
+    {
+      "id": 57,
+      "from_node_id": 56,
+      "to_node_id": 57,
+      "from_change_id": "81af4b89-2202-4222-8793-06a134d59201",
+      "to_change_id": "5a51eed2-0168-4555-ab5d-4481aaf2bbdd",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implementation",
+      "created_at": "2026-12-12T12:54:08.408558-08:00"
     }
   ]
 }
