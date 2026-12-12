@@ -105,6 +105,13 @@ public final class ChatRoom {
         state.apply(event)
     }
 
+    #if DEBUG
+    /// Feeds an event as if the node sent it, for driving the simulator.
+    public func simulate(_ event: ChatEvent) {
+        state.apply(event)
+    }
+    #endif
+
     /// Lets an optimistic send show up immediately. The server echo, which
     /// has the same URI, replaces it.
     public func insertLocal(_ message: ChatMessage) {

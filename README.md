@@ -152,3 +152,4 @@ For a full local atproto stack (PDS + PLC + test account), upstream has
 | phone | `-SPOpenChat <did-or-handle>` | Open a chat directly |
 | phone | `-SPPairCode <code>` | Pair with the first TV discovered |
 | phone | `-SPPlayOnTV <did>` | Once connected, ask the TV to play it |
+| both | `-SPFakeTeleport <did>` | Pretend the stream being opened starts a 20 s teleport to that DID |

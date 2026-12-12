@@ -31,6 +31,12 @@ struct PlayerScreen: View {
                 }
             }
         }
+        // The streamer is sending everyone elsewhere: count down, then switch channel.
+        .teleportWatcher(model.chatRoom?.state.activeTeleport,
+                         currentDID: model.chatRoom?.state.streamer?.did ?? streamer.did,
+                         api: model.api, alignment: .topLeading) { target in
+            model.play(target)
+        }
         .animation(.easeInOut(duration: 0.25), value: model.chatOverlayVisible)
         .background(.black)
         .onAppear {
