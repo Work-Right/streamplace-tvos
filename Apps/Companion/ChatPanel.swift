@@ -116,14 +116,19 @@ struct ChatPanel: View {
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
                     ForEach(room.messages.filter { !model.blockedLocally.contains($0.author.did) }) { message in
-                        // A blocked author's text stays hidden when quoted as reply context too.
-                        ChatMessageRow(message: message,
-                                       showReplyContext: !model.blockedLocally.contains(message.replyTo?.author.did ?? ""))
-                            .font(.subheadline)
-                            .id(message.id)
-                            .contextMenu { menu(for: message) }
-                            .swipeActions { Button("Reply") { startReply(message) } }
-                            .onTapGesture(count: 2) { startReply(message) }
+                        if message.isSystem {
+                            // A client-made notice (e.g. a teleport arrival): nothing to reply to or moderate.
+                            ChatMessageRow(message: message).font(.subheadline).id(message.id)
+                        } else {
+                            // A blocked author's text stays hidden when quoted as reply context too.
+                            ChatMessageRow(message: message,
+                                           showReplyContext: !model.blockedLocally.contains(message.replyTo?.author.did ?? ""))
+                                .font(.subheadline)
+                                .id(message.id)
+                                .contextMenu { menu(for: message) }
+                                .swipeActions { Button("Reply") { startReply(message) } }
+                                .onTapGesture(count: 2) { startReply(message) }
+                        }
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }

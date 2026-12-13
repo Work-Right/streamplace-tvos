@@ -9,6 +9,26 @@ struct ChatMessageRow: View {
     var showReplyContext = true
 
     var body: some View {
+        if message.isSystem { systemNotice } else { row }
+    }
+
+    /// A notice from the app itself, such as viewers arriving by teleport.
+    private var systemNotice: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "sparkles").foregroundStyle(Brand.accent)
+            Text(message.record.text).fontWeight(.semibold)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: [Brand.accent.opacity(0.28), Brand.live.opacity(0.12)],
+                                   startPoint: .leading, endPoint: .trailing),
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var row: some View {
         HStack(alignment: .top, spacing: 10) {
             AvatarView(url: message.author.avatar, name: message.author.name, size: avatarSize)
             VStack(alignment: .leading, spacing: 2) {

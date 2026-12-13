@@ -12,6 +12,16 @@ import SwiftUI
 /// only (second-screen mode) unless the viewer asks to watch here too.
 struct StreamScreen: View {
     let streamer: ProfileRef
+    /// Where a teleport sent this screen, replacing `streamer`.
+    @State private var teleportedTo: ProfileRef?
+    /// The node the source stream came from: the teleport target lives there too,
+    /// even before the TV (if it's the source of that node) reports its new channel.
+    @State private var teleportNode: URL?
+    /// Set when a teleport fired while the TV played the source and this phone was
+    /// chat-only: stay chat-only until the TV switches too, rather than start video.
+    @State private var awaitingTVTeleport = false
+    private var current: ProfileRef { teleportedTo ?? streamer }
+    private var nodeURL: URL { teleportNode ?? model.nodeURL(for: current) }
     @Environment(CompanionModel.self) private var model
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
@@ -34,10 +44,10 @@ struct StreamScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             videoArea
-                            StreamDetails(streamer: streamer, room: room, isLive: isLive)
+                            StreamDetails(streamer: current, room: room, isLive: isLive)
                             if isOffline {
-                                PastStreamsStrip(did: room?.state.streamer?.did ?? streamer.did)
-                                RecommendationsStrip(did: streamer.did)
+                                PastStreamsStrip(did: room?.state.streamer?.did ?? current.did)
+                                RecommendationsStrip(did: current.did)
                             }
                         }
                     }
@@ -48,23 +58,41 @@ struct StreamScreen: View {
             } else {
                 VStack(spacing: 0) {
                     videoArea
-                    StreamDetails(streamer: streamer, room: room, isLive: isLive, compact: hSize == .compact)
+                    StreamDetails(streamer: current, room: room, isLive: isLive, compact: hSize == .compact)
                     if isOffline {
-                        PastStreamsStrip(did: room?.state.streamer?.did ?? streamer.did)
-                        RecommendationsStrip(did: streamer.did)
+                        PastStreamsStrip(did: room?.state.streamer?.did ?? current.did)
+                        RecommendationsStrip(did: current.did)
                     }
                     Divider()
                     chatArea
                 }
             }
         }
-        .navigationTitle(room?.state.streamer?.name ?? "@\(streamer.handle)")
+        .navigationTitle(room?.state.streamer?.name ?? "@\(current.handle)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(vSize == .compact ? .hidden : .automatic, for: .navigationBar)
         // iPhone: the stream page uses the full height; Back returns to the tabs.
         .toolbar(hSize == .compact || vSize == .compact ? .hidden : .automatic, for: .tabBar)
         .toolbar { toolbar }
-        .task(id: streamer.did) { await run() }
+        .task(id: current.did) { await run() }
+        // The streamer is sending everyone elsewhere: count down, then follow.
+        // A teleport to someone this viewer blocked is ignored: they stay put.
+        .teleportWatcher(room?.state.activeTeleport.flatMap { model.blockedLocally.contains($0.target) ? nil : $0 },
+                         currentDID: room?.state.streamer?.did ?? current.did,
+                         api: StreamplaceAPI(nodeURL: nodeURL)) { target in
+            if isOnTV, !watchHereToo { awaitingTVTeleport = true }
+            teleportNode = room?.api.nodeURL ?? nodeURL
+            teleportedTo = target
+        }
+        .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
+            if did == current.did { awaitingTVTeleport = false }
+        }
+        // If the TV never follows (it was switched away, or disconnected), stop waiting.
+        .task(id: awaitingTVTeleport) {
+            guard awaitingTVTeleport else { return }
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled { awaitingTVTeleport = false }
+        }
         .onChange(of: showsLocalVideo) { _, show in
             if show { startPlayback() } else { stopPlayback() }
         }
@@ -93,24 +121,30 @@ struct StreamScreen: View {
 
     /// Opens the chat socket and starts video for as long as the screen is shown.
     private func run() async {
-        let room = model.makeChatRoom(for: streamer, nodeURL: model.nodeURL(for: streamer))
+        let did = current.did
+        let room = model.makeChatRoom(for: current, nodeURL: nodeURL)
         self.room = room
         room.start()
+        #if DEBUG
+        room.simulateTeleportIfRequested()
+        #endif
         if showsLocalVideo { startPlayback() }
-        // Keep the task alive until the view goes away (or the streamer changes).
+        // Keep the task alive until the view goes away (or a teleport changes the streamer).
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
         room.stop()
-        stopPlayback()
+        // After a teleport the next run has already started the new stream on
+        // the same players: only stop them if this screen is still on ours.
+        if current.did == did { stopPlayback() }
     }
 
     private func startPlayback() {
-        let api = StreamplaceAPI(nodeURL: model.nodeURL(for: streamer))
+        let api = StreamplaceAPI(nodeURL: nodeURL)
         if usesWebRTC {
             playback.stop()
-            webrtc.start(api: api, streamer: streamer.did)
+            webrtc.start(api: api, streamer: current.did)
         } else {
             webrtc.stop()
-            playback.load(url: api.hlsURL(streamer: streamer.did), title: title, subtitle: displayName)
+            playback.load(url: api.hlsURL(streamer: current.did), title: title, subtitle: displayName)
         }
     }
 
@@ -130,15 +164,19 @@ struct StreamScreen: View {
 
     // MARK: Pieces
 
-    private var isOnTV: Bool { model.companion.nowPlaying?.streamer.did == streamer.did }
-    private var showsLocalVideo: Bool { !isOnTV || watchHereToo }
+    private var isOnTV: Bool {
+        guard let tv = model.companion.nowPlaying?.streamer.did else { return false }
+        // The TV may follow a teleport a moment before this screen does.
+        return tv == current.did || tv == room?.state.activeTeleport?.target
+    }
+    private var showsLocalVideo: Bool { !(isOnTV || awaitingTVTeleport) || watchHereToo }
     private var isOffline: Bool { showsLocalVideo && (problem == .offline || problem == .ended) }
 
     /// Live if the node lists them or our player is playing; offline if the
     /// player says so; otherwise unknown.
     private var isLive: Bool? {
         if isOffline || room?.state.isEnded == true { return false }
-        if model.streams.contains(where: { $0.author.did == streamer.did }) { return true }
+        if model.streams.contains(where: { $0.author.did == current.did }) { return true }
         if isOnTV { return true }
         if showsLocalVideo, problem == nil, isPlaying { return true }
         return nil
@@ -146,11 +184,11 @@ struct StreamScreen: View {
 
     private var title: String {
         room?.state.livestream?.record.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
-            ?? model.streams.first { $0.author.did == streamer.did }?.title
-            ?? "@\(streamer.handle)"
+            ?? model.streams.first { $0.author.did == current.did }?.title
+            ?? "@\(current.handle)"
     }
 
-    private var displayName: String { room?.state.streamer?.name ?? "@\(streamer.handle)" }
+    private var displayName: String { room?.state.streamer?.name ?? "@\(current.handle)" }
 
     @ViewBuilder
     private var videoArea: some View {
@@ -178,7 +216,7 @@ struct StreamScreen: View {
     @ViewBuilder
     private var chatArea: some View {
         if let room {
-            ChatPanel(streamer: streamer, room: room)
+            ChatPanel(streamer: current, room: room)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -187,7 +225,7 @@ struct StreamScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            ShareLink(item: StreamplaceAPI(nodeURL: model.nodeURL(for: streamer)).webURL(streamer: streamer.handle)) {
+            ShareLink(item: StreamplaceAPI(nodeURL: nodeURL).webURL(streamer: current.handle)) {
                 Image(systemName: "square.and.arrow.up").accessibilityLabel("Share stream")
             }
             Menu {
@@ -213,7 +251,7 @@ struct StreamScreen: View {
                         Image(systemName: "appletv.fill").accessibilityLabel("TV controls")
                     }
                 } else {
-                    Button { model.playOnTV(streamer) } label: {
+                    Button { model.playOnTV(current) } label: {
                         Image(systemName: "appletv").accessibilityLabel("Play on TV")
                     }
                 }

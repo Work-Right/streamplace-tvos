@@ -176,6 +176,7 @@ Both apps read `UserDefaults` overrides in `DEBUG` builds (pass them via `script
 | Companion | `-SPTab tv\|account\|search` | Start on a specific tab |
 | Companion | `-SPPairCode <code>` | Pair with the first TV discovered on Bonjour |
 | Companion | `-SPPlayOnTV <did>` | Once connected, ask the TV to play that streamer |
+| Both | `-SPFakeTeleport <did>` | Pretend the first stream opened starts a 20-second teleport to that DID (with `-SPAutoplay` / `-SPOpenChat`); exercises the countdown banner and channel switch without a streamer account |
 
 ---
 

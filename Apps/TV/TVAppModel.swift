@@ -108,6 +108,9 @@ final class TVAppModel {
             chatRoom?.stop()
             let room = ChatRoom(streamer: streamer.did, api: api)
             room.start()
+            #if DEBUG
+            room.simulateTeleportIfRequested()
+            #endif
             chatRoom = room
         }
         playing = streamer

@@ -274,6 +274,12 @@ public enum ChatEvent: Sendable, Equatable {
     case renditions([String])
     /// A new media segment. `hasBFrames` means WebRTC can't carry it (use HLS).
     case segment(hasBFrames: Bool)
+    /// The streamer is sending viewers elsewhere when the countdown ends.
+    case teleport(Teleport)
+    /// A teleport was deleted, denied or expired. `cid` names the version, when known.
+    case teleportCanceled(uri: String, cid: String?)
+    /// Viewers arrived here from another stream's teleport.
+    case teleportArrival(TeleportArrival)
 
     /// Decodes one WebSocket text frame, or returns nil for types we don't use.
     public static func decode(_ data: Data) throws -> ChatEvent? {
@@ -310,6 +316,13 @@ public enum ChatEvent: Sendable, Equatable {
             // (`video` is optional in the lexicon: an audio-only segment has no B-frames.)
             guard let seg = try? d.decode(Segment.self, from: data) else { return nil }
             return .segment(hasBFrames: seg.video?.contains { $0.bframes == true } ?? false)
+        case "place.stream.live.teleport":
+            return try decodeTeleport(data)
+        case "place.stream.livestream#teleportCanceled":
+            let c = try d.decode(TeleportCanceled.self, from: data)
+            return .teleportCanceled(uri: c.teleportUri, cid: c.cid)
+        case "place.stream.livestream#teleportArrival":
+            return .teleportArrival(try d.decode(TeleportArrival.self, from: data))
         default:
             return nil
         }
@@ -325,6 +338,7 @@ public enum ChatEvent: Sendable, Equatable {
         let record: Record
     }
     private struct Gate: Decodable { let hiddenMessage: String? }
+    private struct TeleportCanceled: Decodable { let teleportUri: String; let cid: String? }
     private struct ErrorFrame: Decodable { let code: String?; let message: String? }
     private struct Segment: Decodable {
         struct Video: Decodable { let bframes: Bool? }

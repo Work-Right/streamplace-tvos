@@ -18,6 +18,13 @@ public struct ChatState: Sendable, Equatable {
     public private(set) var renditions: [String] = []
     /// True when the latest segment uses B-frames, which WebRTC can't play.
     public private(set) var segmentHasBFrames = false
+    /// A teleport counting down on this stream. Cleared when it's canceled
+    /// or the socket drops (the next connect's snapshot restores it).
+    public private(set) var activeTeleport: Teleport?
+    /// Canceled teleport versions (`uri#cid`, or the bare URI), so a stale
+    /// record that arrives after its cancellation doesn't restart the countdown.
+    private var canceledTeleports: [String] = []
+    static let maxCanceledTeleports = 256
 
     public init() {}
 
@@ -52,6 +59,35 @@ public struct ChatState: Sendable, Equatable {
             renditions = names
         case .segment(let hasBFrames):
             segmentHasBFrames = hasBFrames
+        case .teleport(let t):
+            if let uri = t.uri {
+                if canceledTeleports.contains(uri) { return }
+                if let v = t.version {
+                    if canceledTeleports.contains(v) { return }
+                } else if canceledTeleports.contains(where: { $0.hasPrefix("\(uri)#") }) {
+                    // No CID to tell versions apart: any canceled version counts.
+                    return
+                }
+            }
+            activeTeleport = t
+        case .teleportCanceled(let uri, let cid):
+            let version = cid.map { "\(uri)#\($0)" } ?? uri
+            if !canceledTeleports.contains(version) {
+                canceledTeleports.append(version)
+                if canceledTeleports.count > Self.maxCanceledTeleports {
+                    canceledTeleports.removeFirst(canceledTeleports.count - Self.maxCanceledTeleports)
+                }
+            }
+            // A cancellation without a CID cancels every version of the record.
+            // A teleport without a URI can't be matched, so any cancellation ends
+            // it (as upstream does): stopping a countdown is the safe mistake.
+            if let active = activeTeleport,
+               active.uri == nil || active.uri == uri,
+               active.cid == nil || cid == nil || active.cid == cid {
+                activeTeleport = nil
+            }
+        case .teleportArrival(let arrival):
+            upsert(arrival.systemMessage)
         }
     }
 
@@ -63,6 +99,12 @@ public struct ChatState: Sendable, Equatable {
     /// replays it on reconnect and duplicates are merged by URI.
     public mutating func clearError() {
         lastError = nil
+    }
+
+    /// The socket dropped. A cancellation may be missed while offline, so the
+    /// teleport is forgotten until the next connect's snapshot restores it.
+    public mutating func connectionLost() {
+        activeTeleport = nil
     }
 
     private func visible(_ m: ChatMessage) -> Bool {

@@ -111,9 +111,16 @@ public struct StreamplaceAPI: Sendable {
     }
 
     /// The chat/event WebSocket for a streamer.
-    public func websocketURL(streamer: String) -> URL {
+    /// - Parameter resumeTeleport: the teleport (URI and CID) this viewer was
+    ///   counting down to when the socket dropped. The node then includes it in
+    ///   the snapshot even if its start time has just passed.
+    public func websocketURL(streamer: String, resumeTeleport: StrongRef? = nil) -> URL {
         var comps = URLComponents(url: nodeURL.appending(path: "api/websocket/\(streamer)"), resolvingAgainstBaseURL: false)!
         comps.scheme = nodeURL.scheme == "http" ? "ws" : "wss"
+        if let resumeTeleport {
+            comps.queryItems = [URLQueryItem(name: "teleportUri", value: resumeTeleport.uri),
+                                URLQueryItem(name: "teleportCid", value: resumeTeleport.cid)]
+        }
         return comps.url!
     }
 
