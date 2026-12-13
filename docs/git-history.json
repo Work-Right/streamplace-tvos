@@ -1,5 +1,13 @@
 [
   {
+    "hash": "98c6dbbc70f5bfc3b7ffa8c4d0d89d16c842b437",
+    "short_hash": "98c6dbb",
+    "author": "Bryan Guffey",
+    "date": "2026-12-12T12:58:08-08:00",
+    "message": "fix: teleport review findings (second screen, node, blocks, edge cases)\n\n- Phone in second-screen mode stays chat-only through a teleport instead of\n  briefly playing video while it and the TV switch at slightly different times.\n- Follow the teleport on the node the source stream came from, not the\n  phone's browsing node.\n- Ignore teleports to a streamer the viewer blocked.\n- Wait up to 3s for the target's handle before switching.\n- Keep the countdown's progress across a reconnect.\n- A canceled version also blocks a replayed frame that has no CID.\n- An arrival with an unparseable time lands at receipt time, not the top of chat.\n- -SPFakeTeleport fires once per launch.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "bccafccd120bde68f3b818e654eccf1eaa88bc4c",
     "short_hash": "bccafcc",
     "author": "Bryan Guffey",

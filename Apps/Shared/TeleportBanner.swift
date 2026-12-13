@@ -67,7 +67,14 @@ private struct TeleportWatcher: ViewModifier {
 extension TeleportWatcher {
     static func handle(of did: String, api: StreamplaceAPI, timeout: Duration) async -> String? {
         await withTaskGroup(of: String?.self) { group in
-            group.addTask { try? await api.profiles(dids: [did])[did]?.handle }
+            // Retry a quick failure until the timeout child wins the race.
+            group.addTask {
+                while !Task.isCancelled {
+                    if let handle = try? await api.profiles(dids: [did])[did]?.handle { return handle }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                return nil
+            }
             group.addTask { try? await Task.sleep(for: timeout); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()

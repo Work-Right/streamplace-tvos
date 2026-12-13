@@ -626,6 +626,17 @@
       "created_at": "2026-12-12T12:54:08.400324-08:00",
       "updated_at": "2026-12-12T12:54:08.400324-08:00",
       "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"commit\":\"bccafcc\",\"confidence\":85}"
+    },
+    {
+      "id": 58,
+      "change_id": "2a0e4a97-6df1-4fc7-9415-399e4ebbbc3b",
+      "node_type": "outcome",
+      "title": "Teleport works in sims (TV switch verified via socket log; phone switch screenshotted); review fixes applied, 75 tests pass",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-12T12:58:14.493442-08:00",
+      "updated_at": "2026-12-12T12:58:14.493442-08:00",
+      "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"commit\":\"98c6dbb\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -1255,6 +1266,17 @@
       "weight": 1.0,
       "rationale": "implementation",
       "created_at": "2026-12-12T12:54:08.408558-08:00"
+    },
+    {
+      "id": 58,
+      "from_node_id": 57,
+      "to_node_id": 58,
+      "from_change_id": "5a51eed2-0168-4555-ab5d-4481aaf2bbdd",
+      "to_change_id": "2a0e4a97-6df1-4fc7-9415-399e4ebbbc3b",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "result",
+      "created_at": "2026-12-12T12:58:16.087180-08:00"
     }
   ]
 }
