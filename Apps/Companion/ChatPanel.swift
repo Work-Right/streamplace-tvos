@@ -17,6 +17,8 @@ struct ChatPanel: View {
     @State private var confirming: Confirmation?
     /// Whether the reader is at (or within a few points of) the newest message.
     @State private var pinnedToBottom = true
+    /// Set while returning to the newest message after the chat got shorter.
+    @State private var settlingHeight: CGFloat?
     /// Messages that arrived while the reader was scrolled up.
     @State private var unseen = 0
     @FocusState private var composerFocused: Bool
@@ -35,6 +37,11 @@ struct ChatPanel: View {
             .task(id: "\(model.me?.did ?? "")|\(streamerDID ?? "")") {
                 permissions = await model.chatPermissions(streamer: streamerDID ?? "")
             }
+    }
+
+    private struct ScrollPlace: Equatable {
+        let atBottom: Bool
+        let height: CGFloat
     }
 
     private var streamerDID: String? {
@@ -139,14 +146,32 @@ struct ChatPanel: View {
             .scrollDismissesKeyboard(.interactively)
             // Measure the real scroll position. (A sentinel row's onAppear/onDisappear
             // isn't reliable in a LazyVStack and reported "scrolled up" at the bottom.)
-            .onScrollGeometryChange(for: Bool.self) { geo in
+            .onScrollGeometryChange(for: ScrollPlace.self) { geo in
                 // visibleRect is in content coordinates and already excludes the
                 // bars and the composer inset. Short chats that fit count as bottom.
-                geo.contentSize.height <= geo.visibleRect.height
-                    || geo.visibleRect.maxY >= geo.contentSize.height - 40
-            } action: { _, atBottom in
-                pinnedToBottom = atBottom
-                if atBottom { unseen = 0 }
+                ScrollPlace(atBottom: geo.contentSize.height <= geo.visibleRect.height
+                                || geo.visibleRect.maxY >= geo.contentSize.height - 40,
+                            height: geo.visibleRect.height)
+            } action: { old, new in
+                if pinnedToBottom, new.height < old.height - 1 {
+                    // The chat got shorter (the video box above it opened); the reader
+                    // didn't scroll up, so stay on the newest message. `atBottom` only
+                    // turns false in a later callback, so don't wait for it here.
+                    settlingHeight = new.height
+                }
+                guard settlingHeight == nil || new.atBottom else { return }
+                pinnedToBottom = new.atBottom
+                if new.atBottom { unseen = 0 }
+            }
+            // One scroll isn't enough while the new height is still being laid out.
+            .task(id: settlingHeight) {
+                guard settlingHeight != nil else { return }
+                for _ in 0..<3 {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                    try? await Task.sleep(for: .milliseconds(120))
+                    if Task.isCancelled { return }
+                }
+                settlingHeight = nil
             }
             // The lazy stack estimates row heights, so the bottom anchor lands short
             // when the history burst arrives. Settle on the real bottom once it has

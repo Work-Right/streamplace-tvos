@@ -1,5 +1,13 @@
 [
   {
+    "hash": "5845769fb79b5903223b8b6a291b5608ce461fa5",
+    "short_hash": "5845769",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T14:08:22-08:00",
+    "message": "perf(ios): keep separate buffer pools for copied and rotated frames\n\nSharing one pool rebuilt it twice per frame for sideways software-decoded\nvideo. Also note why a PiP pause isn't kept once the viewer returns.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "b6f449a4a2de2b9a719da4938defcd6e242f7910",
     "short_hash": "b6f449a",
     "author": "Bryan Guffey",
