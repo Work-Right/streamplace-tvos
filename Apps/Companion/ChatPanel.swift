@@ -327,14 +327,17 @@ struct ChatPanel: View {
 
     private func send() {
         let text = draft.text
+        let replyTo = draft.replyTo
         guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         sending = true
         sendError = nil
         Task {
             defer { sending = false }
             do {
-                try await model.send(text, replyTo: draft.replyTo, in: room, to: streamer)
-                draft = ChatDraft()
+                try await model.send(text, replyTo: replyTo, in: room, to: streamer)
+                // The composer stays editable while sending: keep anything added since.
+                if draft.text.hasPrefix(text) { draft.text.removeFirst(text.count) }
+                if draft.replyTo?.id == replyTo?.id { draft.replyTo = nil }
                 pinnedToBottom = true
                 unseen = 0
             } catch OAuthError.sessionExpired {

@@ -5,7 +5,7 @@ import SwiftUI
 /// One stream: video, who's streaming, and chat.
 ///
 /// - iPhone portrait: video on top, chat below.
-/// - iPhone landscape: video only, full screen.
+/// - iPhone landscape: video only, full screen (chat while the on-TV box is collapsed).
 /// - iPad (regular width): video and details on the left, chat on the right.
 ///
 /// When the paired TV is already playing this stream, the phone shows chat
@@ -93,6 +93,8 @@ struct StreamScreen: View {
             if isOnTV, !watchHereToo { awaitingTVTeleport = true }
             teleportNode = room?.api.nodeURL ?? nodeURL
             teleportedTo = target
+            // The message being answered is in the chat we're leaving.
+            draft.replyTo = nil
         }
         .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
             if did == current.did { awaitingTVTeleport = false }
