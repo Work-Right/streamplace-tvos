@@ -14,7 +14,7 @@ struct StreamplaceTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .tint(Brand.accent)
@@ -26,6 +26,19 @@ struct StreamplaceTVApp: App {
             default: break
             }
         }
+    }
+
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        if let streamers = MultiviewBench.requested {
+            MultiviewBench(api: model.api, streamers: streamers)
+        } else {
+            RootView()
+        }
+        #else
+        RootView()
+        #endif
     }
 }
 

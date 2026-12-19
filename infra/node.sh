@@ -16,6 +16,7 @@
 #                  the node from a real Apple TV / iPhone on the LAN. Plain-HTTP OAuth is
 #                  only enabled on loopback, so sign-in needs the default.
 set -euo pipefail
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" # still right after the cd below
 cd "$(dirname "$0")"
 . ../scripts/bundle-ids.sh
 NAME=sp-tvos-node
@@ -34,7 +35,7 @@ test_stream_did() {
 case "${1:-up}" in
   up)
     if docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
-      echo "already running"; exec "$0" status
+      echo "already running"; exec "$SELF" status
     fi
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     mkdir -p data
@@ -60,11 +61,11 @@ case "${1:-up}" in
     for _ in $(seq 1 60); do health && break; printf .; sleep 1; done; echo
     health || { echo "node did not come up; see: $0 logs" >&2; exit 1; }
     for _ in $(seq 1 20); do [[ -n "$(test_stream_did)" ]] && break; sleep 1; done
-    exec "$0" status
+    exec "$SELF" status
     ;;
   down)   docker rm -f "$NAME" >/dev/null 2>&1 && echo "stopped" || echo "not running" ;;
   logs)   exec docker logs -f "$NAME" ;;
-  reset)  "$0" down; rm -rf data; echo "data removed" ;;
+  reset)  "$SELF" down; rm -rf data; echo "data removed" ;;
   status)
     if health; then echo "node:        http://127.0.0.1:$PORT (healthy)"; else echo "node: not responding"; exit 1; fi
     did="$(test_stream_did)"

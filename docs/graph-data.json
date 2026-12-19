@@ -879,6 +879,17 @@
       "created_at": "2026-12-19T14:44:17.942059-08:00",
       "updated_at": "2026-12-19T14:44:17.942059-08:00",
       "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":80}"
+    },
+    {
+      "id": 81,
+      "change_id": "871e8b49-fcf6-4b96-a988-850413621e04",
+      "node_type": "outcome",
+      "title": "Chat Only works on iPhone and iPad sims; review findings fixed (draft kept across layouts, no scroll fighting)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:47:30.522931-08:00",
+      "updated_at": "2026-12-19T14:47:30.522931-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -1761,6 +1772,17 @@
       "weight": 1.0,
       "rationale": "gate before building",
       "created_at": "2026-12-19T14:44:36.901569-08:00"
+    },
+    {
+      "id": 82,
+      "from_node_id": 79,
+      "to_node_id": 81,
+      "from_change_id": "d961edaa-d8dd-4765-bf84-8af21afe09df",
+      "to_change_id": "871e8b49-fcf6-4b96-a988-850413621e04",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "result",
+      "created_at": "2026-12-19T14:47:30.585333-08:00"
     }
   ]
 }

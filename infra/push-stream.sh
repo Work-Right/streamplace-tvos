@@ -4,6 +4,15 @@
 #   infra/push-stream.sh                 synthetic test pattern + tone
 #   infra/push-stream.sh some-video.mp4  loop a file (re-encoded to H.264 + AAC)
 #
+# Env overrides, for pushing several streams at once or heavier ones:
+#   SP_STREAM_NAME  key name; each name is its own streamer (default "stream")
+#   SP_STREAM_SIZE  test pattern size      (default 1280x720)
+#   SP_STREAM_FPS   test pattern rate      (default 30)
+#   SP_STREAM_KBPS  video bitrate in kbit/s (default 2500)
+#   SP_STREAM_TONE  test tone in Hz        (default 440)
+#   SP_STREAM_COPY  1 = push a file as it is, without re-encoding (H.264 without
+#                   B-frames + AAC). Cheap enough to push several at once.
+#
 # Uses the host ffmpeg when it works, else ffmpeg in Docker.
 #
 # The stream key is a random secp256k1 private key in multibase base58btc ("z…"),
@@ -12,7 +21,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p data
-KEY_FILE=data/stream.key
+NAME="${SP_STREAM_NAME:-stream}"
+[[ "$NAME" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "SP_STREAM_NAME may only use letters, digits, - and _" >&2; exit 2; }
+SIZE="${SP_STREAM_SIZE:-1280x720}"
+FPS="${SP_STREAM_FPS:-30}"
+KBPS="${SP_STREAM_KBPS:-2500}"
+TONE="${SP_STREAM_TONE:-440}"
+KEY_FILE="data/$NAME.key"
 if [[ ! -s "$KEY_FILE" ]]; then
   # Create the key file private from the start (no world-readable window).
   ( umask 077; : > "$KEY_FILE" )
@@ -35,7 +50,7 @@ KEY="$(cat "$KEY_FILE")"
 docker_args=()
 if [[ "${FFMPEG_DOCKER:-}" == 1 ]] || { [[ "${FFMPEG_DOCKER:-}" != 0 ]] && ! bash -c "ffmpeg -version" >/dev/null 2>&1; }; then
   FFMPEG_IMAGE="${FFMPEG_IMAGE:-lscr.io/linuxserver/ffmpeg:latest}"
-  docker_args=(docker run --rm -i --name sp-tvos-push)
+  docker_args=(docker run --rm -i --name "sp-tvos-push-$NAME")
   HOST=host.docker.internal
   echo "host ffmpeg unavailable; using $FFMPEG_IMAGE"
 else
@@ -51,14 +66,17 @@ if [[ $# -ge 1 ]]; then
   fi
   input=(-re -stream_loop -1 -i "$src")
 else
-  input=(-re -f lavfi -i "testsrc2=size=1280x720:rate=30"
-         -re -f lavfi -i "sine=frequency=440:sample_rate=48000")
+  input=(-re -f lavfi -i "testsrc2=size=$SIZE:rate=$FPS,noise=alls=12:allf=t"
+         -re -f lavfi -i "sine=frequency=$TONE:sample_rate=48000")
 fi
+codec=(-c:v libx264 -preset veryfast -tune zerolatency -profile:v main -pix_fmt yuv420p
+       -g "$((FPS * 2))" -keyint_min "$((FPS * 2))" -sc_threshold 0
+       -b:v "${KBPS}k" -maxrate "${KBPS}k" -bufsize "$((KBPS * 2))k"
+       -c:a aac -b:a 128k -ar 48000 -ac 2)
+[[ "${SP_STREAM_COPY:-0}" == 1 ]] && codec=(-c copy)
 echo "pushing to rtmp://$HOST:1935/live/<key in infra/$KEY_FILE> — Ctrl-C to stop"
 echo "find its DID with: infra/node.sh status"
 if (( ${#docker_args[@]} )); then docker_args+=("$FFMPEG_IMAGE"); else docker_args=(ffmpeg); fi
 exec "${docker_args[@]}" -hide_banner -loglevel warning "${input[@]}" \
-  -c:v libx264 -preset veryfast -tune zerolatency -profile:v main -pix_fmt yuv420p \
-  -g 60 -keyint_min 60 -sc_threshold 0 -b:v 2500k -maxrate 2500k -bufsize 5000k \
-  -c:a aac -b:a 128k -ar 48000 -ac 2 \
+  "${codec[@]}" \
   -f flv "$URL"
