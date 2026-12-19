@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Fix /code-review findings on feat/tvos-app (#9)
 
 ### Changed
+- iOS: collapse the 'Playing on <TV>' box for full-screen chat (#49)
 - Sync main checkout to main after PR #1 and #2 merges (#23)
 - Verify PR #2 state after main merge and close out #20 (#22)
 - Update PR #2 (template sync + macOS CI) against main after PR #1 merge (#20)

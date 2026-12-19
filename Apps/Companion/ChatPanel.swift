@@ -1,14 +1,20 @@
 import StreamplaceKit
 import SwiftUI
 
+/// An unsent message. The stream page owns it, because switching between chat
+/// and video layouts (rotation, Chat Only) rebuilds the chat panel.
+struct ChatDraft {
+    var text = ""
+    var replyTo: ChatMessage?
+}
+
 /// The chat for one stream: messages plus a composer when signed in.
 /// The stream page hosts it under the video (or beside it on iPad).
 struct ChatPanel: View {
     let streamer: ProfileRef
     let room: ChatRoom
     @Environment(CompanionModel.self) private var model
-    @State private var draft = ""
-    @State private var replyTo: ChatMessage?
+    @Binding var draft: ChatDraft
     @State private var sending = false
     @State private var sendError: String?
     @State private var showSignIn = false
@@ -19,6 +25,10 @@ struct ChatPanel: View {
     @State private var pinnedToBottom = true
     /// Set while returning to the newest message after the chat got shorter.
     @State private var settlingHeight: CGFloat?
+    /// The last measured position, applied to `pinnedToBottom` when settling ends.
+    @State private var atBottom = true
+    /// The reader's finger is moving the chat (or it's coasting): never scroll under it.
+    @State private var readerScrolling = false
     /// Messages that arrived while the reader was scrolled up.
     @State private var unseen = 0
     @FocusState private var composerFocused: Bool
@@ -153,15 +163,21 @@ struct ChatPanel: View {
                                 || geo.visibleRect.maxY >= geo.contentSize.height - 40,
                             height: geo.visibleRect.height)
             } action: { old, new in
-                if pinnedToBottom, new.height < old.height - 1 {
+                if pinnedToBottom, !readerScrolling, new.height < old.height - 1 {
                     // The chat got shorter (the video box above it opened); the reader
                     // didn't scroll up, so stay on the newest message. `atBottom` only
                     // turns false in a later callback, so don't wait for it here.
                     settlingHeight = new.height
                 }
-                guard settlingHeight == nil || new.atBottom else { return }
-                pinnedToBottom = new.atBottom
-                if new.atBottom { unseen = 0 }
+                atBottom = new.atBottom
+                if settlingHeight == nil || atBottom { applyPosition() }
+            }
+            .onScrollPhaseChange { _, phase in
+                readerScrolling = phase == .tracking || phase == .interacting || phase == .decelerating
+                if readerScrolling, settlingHeight != nil {
+                    settlingHeight = nil
+                    applyPosition()
+                }
             }
             // One scroll isn't enough while the new height is still being laid out.
             .task(id: settlingHeight) {
@@ -172,6 +188,7 @@ struct ChatPanel: View {
                     if Task.isCancelled { return }
                 }
                 settlingHeight = nil
+                applyPosition()
             }
             // The lazy stack estimates row heights, so the bottom anchor lands short
             // when the history burst arrives. Settle on the real bottom once it has
@@ -247,8 +264,13 @@ struct ChatPanel: View {
         }
     }
 
+    private func applyPosition() {
+        pinnedToBottom = atBottom
+        if atBottom { unseen = 0 }
+    }
+
     private func startReply(_ message: ChatMessage) {
-        replyTo = message
+        draft.replyTo = message
         composerFocused = true
     }
 
@@ -258,19 +280,19 @@ struct ChatPanel: View {
             if let sendError {
                 Text(sendError).font(.caption).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let replyTo {
+            if let replyTo = draft.replyTo {
                 HStack {
                     Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(Brand.accent)
                     Text("Replying to \(replyTo.author.name)").font(.caption).lineLimit(1)
                     Spacer()
-                    Button { self.replyTo = nil } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { draft.replyTo = nil } label: { Image(systemName: "xmark.circle.fill") }
                         .accessibilityLabel("Cancel reply")
                 }
                 .foregroundStyle(.secondary)
             }
             if model.isSignedIn {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Send a message", text: $draft, axis: .vertical)
+                    TextField("Send a message", text: $draft.text, axis: .vertical)
                         .lineLimit(1...4)
                         .focused($composerFocused)
                         .submitLabel(.send)
@@ -281,13 +303,13 @@ struct ChatPanel: View {
                     Button(action: send) {
                         if sending { ProgressView() } else { Image(systemName: "arrow.up.circle.fill").font(.title) }
                     }
-                    .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(sending || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")
                 }
-                if draft.count > ChatComposer.maxGraphemes - 40 {
-                    Text("\(ChatComposer.maxGraphemes - draft.count)")
+                if draft.text.count > ChatComposer.maxGraphemes - 40 {
+                    Text("\(ChatComposer.maxGraphemes - draft.text.count)")
                         .font(.caption2.monospacedDigit())
-                        .foregroundStyle(draft.count > ChatComposer.maxGraphemes ? .red : .secondary)
+                        .foregroundStyle(draft.text.count > ChatComposer.maxGraphemes ? .red : .secondary)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             } else {
@@ -304,16 +326,15 @@ struct ChatPanel: View {
     }
 
     private func send() {
-        let text = draft
+        let text = draft.text
         guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         sending = true
         sendError = nil
         Task {
             defer { sending = false }
             do {
-                try await model.send(text, replyTo: replyTo, in: room, to: streamer)
-                draft = ""
-                replyTo = nil
+                try await model.send(text, replyTo: draft.replyTo, in: room, to: streamer)
+                draft = ChatDraft()
                 pinnedToBottom = true
                 unseen = 0
             } catch OAuthError.sessionExpired {

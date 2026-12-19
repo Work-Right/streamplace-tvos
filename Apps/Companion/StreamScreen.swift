@@ -28,6 +28,7 @@ struct StreamScreen: View {
     @Environment(\.verticalSizeClass) private var vSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var room: ChatRoom?
+    @State private var draft = ChatDraft()
     @State private var playback = PlaybackController()
     @State private var webrtc = WebRTCPlayback()
     /// WebRTC (about a second behind live) vs HLS (several seconds).
@@ -59,7 +60,7 @@ struct StreamScreen: View {
                             .scrollBounceBehavior(.basedOnSize)
                             Divider()
                         }
-                        // One chat view in both layouts, so collapsing keeps the draft.
+                        // One chat view in both layouts, so collapsing keeps the scroll position.
                         chatArea.frame(width: chatOnly ? nil : min(400, geo.size.width * 0.36))
                     }
                 }
@@ -259,7 +260,7 @@ struct StreamScreen: View {
     @ViewBuilder
     private var chatArea: some View {
         if let room {
-            ChatPanel(streamer: current, room: room)
+            ChatPanel(streamer: current, room: room, draft: $draft)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
