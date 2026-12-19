@@ -28,7 +28,7 @@ struct StreamScreen: View {
     @State private var room: ChatRoom?
     @State private var playback = PlaybackController()
     @State private var webrtc = WebRTCPlayback()
-    /// WebRTC (about a second behind live) vs HLS (several seconds, but PiP).
+    /// WebRTC (about a second behind live) vs HLS (several seconds).
     @AppStorage("place.stream.lowLatency") private var lowLatency = true
     /// Set when the viewer wants local video even though the TV is playing this stream.
     @State private var watchHereToo = false
@@ -103,6 +103,12 @@ struct StreamScreen: View {
         .onChange(of: usesWebRTC) { _, _ in
             if showsLocalVideo, problem != .ended { startPlayback() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            webrtc.returnedToApp()
+        }
+        .onChange(of: webrtc.closedByViewer) { _, closed in
+            if !closed, showsLocalVideo, problem != .ended { startPlayback() }
+        }
         .onChange(of: room?.state.isEnded) { old, ended in
             if ended == true {
                 playback.markEnded()
@@ -138,6 +144,14 @@ struct StreamScreen: View {
     }
 
     private func startPlayback() {
+        // The viewer closed Picture in Picture; this runs again when they return.
+        if webrtc.closedByViewer { return }
+        if !usesWebRTC, webrtc.isPaused {
+            // Falling back to HLS while paused in PiP: the window can't move to
+            // the other player, and playing would be a surprise. Wait for them.
+            webrtc.holdUntilReturn()
+            return
+        }
         let api = StreamplaceAPI(nodeURL: nodeURL)
         if usesWebRTC {
             playback.stop()
@@ -231,7 +245,7 @@ struct StreamScreen: View {
             Menu {
                 Toggle(isOn: $lowLatency) {
                     Label("Low Latency", systemImage: "bolt")
-                    Text(lowLatency ? "WebRTC, about a second behind" : "HLS, supports Picture in Picture")
+                    Text(lowLatency ? "WebRTC, about a second behind" : "HLS, several seconds behind")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle").accessibilityLabel("Playback options")

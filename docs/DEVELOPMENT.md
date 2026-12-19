@@ -12,7 +12,7 @@ For upstreaming considerations and Streamplace Apple-account setup notes, see [U
 |---|---|
 | `Packages/StreamplaceKit` | Dependency-free Swift 6 package: XRPC/HLS/WHEP API client, chat models/reducer/WebSocket, facet composer, atproto OAuth (PAR + PKCE + DPoP), Keychain session store, and Bonjour/TCP+HMAC companion protocol. |
 | `Apps/TV` | `StreamplaceTV` (tvOS SwiftUI): live browse grid, HLS `AVPlayer`, read-only chat overlay, pairing screen, settings. |
-| `Apps/Companion` | `StreamplaceCompanion` (iOS/iPadOS SwiftUI): live stream viewer (WebRTC WHEP low-latency playback + HLS/PiP fallback), VODs, search, follows, chat + moderation, atproto OAuth sign-in, Apple TV pairing and remote. |
+| `Apps/Companion` | `StreamplaceCompanion` (iOS/iPadOS SwiftUI): live stream viewer (WebRTC WHEP low-latency playback + HLS fallback, PiP in both), VODs, search, follows, chat + moderation, atproto OAuth sign-in, Apple TV pairing and remote. |
 | `Apps/Shared` | Shared SwiftUI views and helpers (`Brand.swift`, `ChatMessageRow.swift`, `Playback.swift`, `NodeSettings`). |
 | `project.yml` | XcodeGen specification used to generate `Streamplace.xcodeproj` (the `.xcodeproj` is generated, not committed). |
 | `Config/` | `Base.xcconfig` (shared settings + default `SP_BUNDLE_PREFIX`) and `Local.xcconfig.example` (per-developer Team ID / bundle prefix template). |
@@ -347,5 +347,6 @@ Things an automated agent (or anyone driving this from a terminal) tends to trip
   ```
   The `.ips` file is one JSON header line followed by a JSON body; `termination.details` usually states the cause.
 - **The simulator is more permissive than hardware.** Privacy enforcement (TCC: microphone, camera, …) only kills the app on a real device, so verify WebRTC playback and anything touching protected resources with `--device`.
+- **Test WebRTC Picture in Picture on a device.** The iPhone simulator has no PiP, and the iPad simulator opens the window but leaves it black for WebRTC (HLS is fine). Background the app by launching another one with `devicectl device process launch`; check nobody is using the phone first.
 - **Which streams use WebRTC:** streams whose segments have B-frames always play over HLS. The chat WebSocket (`wss://<node>/api/websocket/<did>`) sends `place.stream.segment` messages with `video[].bframes`; use a stream without B-frames to exercise WebRTC.
 - **Commit hooks:** the repo's pre-commit and pre-push hooks back up the issue and decision databases and run checks, so run `git add`, `git commit` and `git push` as separate steps and read each one's output. If a safety hook blocks a git command, stop and tell the human; don't rephrase the command to get past it.

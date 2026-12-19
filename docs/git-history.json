@@ -1,5 +1,21 @@
 [
   {
+    "hash": "b6f449a4a2de2b9a719da4938defcd6e242f7910",
+    "short_hash": "b6f449a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T14:01:42-08:00",
+    "message": "fix(ios): PiP review findings (pause, close, teleport and quick-return cases)\n\n- A pause in the PiP window survives a teleport or a fall back to HLS.\n- After the viewer closes the window, nothing plays until they return.\n- Returning while PiP is still opening closes it once it has opened.\n- A teleport clears the old streamer's last frame, and closes the window\n  if the target isn't live.\n- Create the PiP controller on first use, not on every view init.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
+    "hash": "e84b41fa6855eda3b0601875f2d3a7560d5297b3",
+    "short_hash": "e84b41f",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T13:50:32-08:00",
+    "message": "fix(ios): Picture in Picture for WebRTC streams when leaving the app\n\nWebRTC video was drawn by a Metal view, which iOS can't move into a PiP\nwindow, so backgrounding the app left only the audio. Draw frames through\nan AVSampleBufferDisplayLayer and start PiP automatically from it.\n\nClosing the PiP window stops the stream until the app is reopened.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "98c6dbbc70f5bfc3b7ffa8c4d0d89d16c842b437",
     "short_hash": "98c6dbb",
     "author": "Bryan Guffey",
