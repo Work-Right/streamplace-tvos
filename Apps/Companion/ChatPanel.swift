@@ -326,9 +326,13 @@ struct ChatPanel: View {
         let replyTo = draft.replyTo
         guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         sending = true
+        draft.sending = text
         sendError = nil
         Task {
-            defer { sending = false }
+            defer {
+                sending = false
+                draft.sending = nil
+            }
             do {
                 try await model.send(text, replyTo: replyTo, in: room, to: streamer)
                 // The composer stays editable while sending: keep anything added since.

@@ -57,6 +57,10 @@ struct RootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .onChange(of: model.companion.nowPlaying) { _, _ in model.syncTVChats() }
+        // The TV's server can change while we're connected.
+        .onChange(of: model.companion.nowPlaying?.nodeURL) { _, url in
+            if let url { model.adoptTVNode(url) }
+        }
         .onChange(of: model.companion.nowPlayingIsCurrent) { _, _ in model.syncTVChats() }
         .onChange(of: model.companion.state) { _, state in
             guard case .connected(let welcome) = state else { return model.syncTVChats() }

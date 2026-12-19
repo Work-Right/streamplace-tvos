@@ -19,6 +19,15 @@ final class StreamSession: Identifiable {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var running = false
     @ObservationIgnored private var wasEnded = false
+    /// Stopped while the app is in the background.
+    @ObservationIgnored private(set) var isSuspended = false
+    @ObservationIgnored private var last: Tracked?
+
+    private struct Tracked: Equatable {
+        let title, name: String
+        let ended: Bool
+        let status: MultiviewSnapshot.Status
+    }
 
     init(streamer: ProfileRef, listedTitle: String?, api: StreamplaceAPI) {
         self.streamer = streamer
@@ -45,8 +54,9 @@ final class StreamSession: Identifiable {
         }
     }
 
+    /// Starts the stream, or carries on if it was paused: a tile has no pause.
     func start() {
-        guard !running else { return }
+        guard !running else { return playback.resumeIfPaused() }
         running = true
         room.start()
         playback.load(url: api.hlsURL(streamer: streamer.did), title: title, subtitle: displayName)
@@ -61,22 +71,32 @@ final class StreamSession: Identifiable {
     }
 
     /// Stops the video but keeps the chat, for while the app is in the background.
-    func suspend() { playback.stop() }
+    func suspend() {
+        guard running else { return }
+        isSuspended = true
+        playback.stop()
+    }
 
     /// Starts the video again at the live edge.
     func resume() {
+        guard isSuspended else { return }
+        isSuspended = false
         if room.state.isEnded { playback.markEnded() } else { playback.retry() }
     }
 
     /// Follows the stream's record and player, re-arming after each change.
     private func track() {
         guard running else { return }
-        let (title, name, ended, _) = withObservationTracking {
-            (self.title, displayName, room.state.isEnded, status)
+        let now = withObservationTracking {
+            Tracked(title: title, name: displayName, ended: room.state.isEnded, status: status)
         } onChange: { [weak self] in
             Task { @MainActor in self?.track() }
         }
-        playback.updateMetadata(title: title, subtitle: name)
+        // Every chat message lands here too; only these four matter.
+        guard now != last else { return }
+        last = now
+        let ended = now.ended
+        playback.updateMetadata(title: now.title, subtitle: now.name)
         if ended, !wasEnded {
             playback.markEnded()
         } else if !ended, wasEnded, playback.problem == .ended {

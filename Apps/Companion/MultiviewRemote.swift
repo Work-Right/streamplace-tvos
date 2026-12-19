@@ -11,6 +11,9 @@ struct MultiviewRemoteScreen: View {
     /// Whether the map is folded away to leave more room for chat. Remembered.
     @AppStorage("place.stream.multiviewCollapsed") private var collapsed = false
     @State private var adding = false
+    /// The page's size without the keyboard. An upright iPad with the keyboard up
+    /// is wider than what's left above it, and mustn't switch to side by side.
+    @State private var pageSize: CGSize?
 
     private var chats: MultiviewChats { model.tvChats }
     private var connected: Bool { model.companion.nowPlayingIsCurrent }
@@ -18,7 +21,8 @@ struct MultiviewRemoteScreen: View {
     var body: some View {
         GeometryReader { geo in
             if let snapshot = chats.snapshot {
-                let wide = geo.size.width > geo.size.height && (hSize == .regular || vSize == .compact)
+                let size = pageSize ?? geo.size
+                let wide = size.width > size.height && (hSize == .regular || vSize == .compact)
                 let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
                 // One chat view in every arrangement, so folding the map or
                 // turning the phone keeps the keyboard and scroll position.
@@ -42,6 +46,10 @@ struct MultiviewRemoteScreen: View {
                     }
                 }
             }
+        }
+        .background {
+            Color.clear.ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
         }
         .navigationTitle(model.companion.connectedTVName ?? "Multiview")
         .navigationBarTitleDisplayMode(.inline)

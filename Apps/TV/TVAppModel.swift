@@ -38,6 +38,8 @@ final class TVAppModel {
     /// Chat beside a multiview, kept apart so one never changes the other.
     private(set) var multiviewChatVisible = false
     private var suspended = false
+    /// Whose teleport left a multiview with the one stream now playing.
+    private var teleportedFrom: String?
 
     var isWatching: Bool { if case .idle = mode { false } else { true } }
     var isMultiview: Bool { if case .multiview = mode { true } else { false } }
@@ -62,6 +64,7 @@ final class TVAppModel {
         if suspended {
             suspended = false
             for s in sessions.values { s.resume() }
+            single?.resume() // a teleport can leave one stream while in the background
         }
         #if DEBUG
         // Launch arguments for driving the simulator without a remote:
@@ -165,6 +168,7 @@ final class TVAppModel {
         lineup.exitFullScreen()
         session.start()
         session.playback.isMuted = false
+        teleportedFrom = nil
         mode = .single(session)
         publishNowPlaying()
     }
@@ -173,6 +177,7 @@ final class TVAppModel {
     func stopPlayback() {
         stopSessions(except: nil)
         lineup.exitFullScreen()
+        teleportedFrom = nil
         mode = .idle
         publishNowPlaying()
     }
@@ -282,6 +287,7 @@ final class TVAppModel {
     /// A tile's streamer sent everyone to another stream.
     func teleport(_ id: TileID, to target: ProfileRef) {
         guard isMultiview else { return }
+        teleportedFrom = lineup.tile(id)?.streamer.did
         lineup.teleport(id, to: target)
         showLineup()
     }
@@ -333,7 +339,9 @@ final class TVAppModel {
         for (id, session) in next {
             session.playback.isMuted = id != lineup.audible
             session.start()
+            if suspended { session.suspend() } // a teleport in the background: load on return
         }
+        teleportedFrom = nil
         mode = .multiview
         publishNowPlaying()
     }
@@ -354,7 +362,7 @@ final class TVAppModel {
             companion.publish(nil)
         case .single(let session):
             companion.publish(.init(streamer: session.streamer, title: session.title, nodeURL: nodeURL,
-                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother))
+                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom))
         case .multiview:
             let snapshot = MultiviewSnapshot(state: lineup, chatVisible: multiviewChatVisible) { tile in
                 let session = sessions[tile.id]

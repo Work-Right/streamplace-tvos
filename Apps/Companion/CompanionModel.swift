@@ -68,7 +68,7 @@ final class CompanionModel {
     let tvChats = MultiviewChats()
 
     /// Brings the multiview chats up to date with the TV. A dropped link leaves
-    /// them alone; disconnecting on purpose ends them.
+    /// them alone; `disconnectTV` ends them.
     func syncTVChats() {
         switch companion.state {
         case .connected(let tv) where companion.nowPlayingIsCurrent:
@@ -77,11 +77,15 @@ final class CompanionModel {
             }
             let dids = tvChats.sessions.map(\.streamer.did)
             if !dids.isEmpty { Task { await loadAvatars(dids) } }
-        case .idle, .needsCode:
-            tvChats.clear()
         default:
-            break
+            break // reconnecting, or trying again: the TV may still show the same streams
         }
+    }
+
+    /// Ends the link because the viewer asked to.
+    func disconnectTV(unpair: Bool = false) {
+        if unpair { companion.unpair() } else { companion.disconnect() }
+        tvChats.clear()
     }
 
     func name(of tile: MultiviewSnapshot.Tile) -> String {

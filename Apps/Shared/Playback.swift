@@ -58,6 +58,13 @@ final class PlaybackController {
         startItem()
     }
 
+    /// Carries on at the live edge if something paused the player. Does nothing
+    /// while it's playing, loading, offline or ended.
+    func resumeIfPaused() {
+        guard problem == nil, player.currentItem != nil, player.timeControlStatus == .paused else { return }
+        startItem()
+    }
+
     func stop() {
         retryTask?.cancel()
         retryTask = nil

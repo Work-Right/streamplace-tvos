@@ -132,15 +132,19 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
         /// While one stream plays: whether the TV's saved multiview has no room
         /// for it and another. Nil from older builds.
         public let multiviewFull: Bool?
+        /// DID of the streamer whose teleport left this as the only stream of a
+        /// multiview, so a phone in their chat can bring the viewer's words along.
+        public let movedFrom: String?
 
         public init(streamer: ProfileRef, title: String, nodeURL: URL, chatOverlayVisible: Bool,
-                    multiview: MultiviewSnapshot? = nil, multiviewFull: Bool? = nil) {
+                    multiview: MultiviewSnapshot? = nil, multiviewFull: Bool? = nil, movedFrom: String? = nil) {
             self.streamer = streamer
             self.title = title
             self.nodeURL = nodeURL
             self.chatOverlayVisible = chatOverlayVisible
             self.multiview = multiview
             self.multiviewFull = multiviewFull
+            self.movedFrom = movedFrom
         }
 
         public init(from decoder: Decoder) throws {
@@ -153,6 +157,7 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
             let snapshot = (try? c.decodeIfPresent(MultiviewSnapshot.self, forKey: .multiview)) ?? nil
             multiview = snapshot?.sanitized()
             multiviewFull = (try? c.decodeIfPresent(Bool.self, forKey: .multiviewFull)) ?? nil
+            movedFrom = (try? c.decodeIfPresent(String.self, forKey: .movedFrom)) ?? nil
         }
 
         /// Whether the TV has room to show one more stream beside this.

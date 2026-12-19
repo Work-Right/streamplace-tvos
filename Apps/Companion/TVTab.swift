@@ -102,7 +102,7 @@ struct TVSection: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(code.count != CompanionProtocol.pairingCodeLength)
                 }
-                Button("Cancel", role: .cancel) { client.disconnect() }.font(.caption)
+                Button("Cancel", role: .cancel) { model.disconnectTV() }.font(.caption)
             }
             .onAppear { codeFocused = true }
 
@@ -129,8 +129,8 @@ struct ConnectedTVView: View {
             Label(tvName, systemImage: "appletv.fill").font(.headline)
             Spacer()
             Menu {
-                Button("Disconnect") { model.companion.disconnect() }
-                Button("Unpair This TV", role: .destructive) { model.companion.unpair() }
+                Button("Disconnect") { model.disconnectTV() }
+                Button("Unpair This TV", role: .destructive) { model.disconnectTV(unpair: true) }
             } label: {
                 Image(systemName: "ellipsis.circle").accessibilityLabel("TV options")
             }

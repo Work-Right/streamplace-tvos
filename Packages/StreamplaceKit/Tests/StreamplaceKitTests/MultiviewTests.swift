@@ -519,6 +519,39 @@ struct MultiviewChatsTests {
         #expect(chats.sessions[1].draft.text == "still typing")
     }
 
+    @Test func teleportThatLeavesOneStreamCarriesTheWords() throws {
+        let chats = MultiviewChats()
+        let (s, _) = lineup(2)
+        update(chats, playing(s))
+        chats.sessions[0].draft.text = "on my way"
+        let np = CompanionMessage.NowPlaying(streamer: ref(2), title: "t", nodeURL: Self.api.nodeURL,
+                                             chatOverlayVisible: false, movedFrom: "did:plc:s1")
+        guard case .nowPlaying(let received?) = try CompanionMessage.decode(CompanionMessage.nowPlaying(np).encoded()) else {
+            Issue.record("not a now-playing message"); return
+        }
+        update(chats, received)
+        #expect(chats.draft(for: "did:plc:s2").text == "on my way")
+    }
+
+    @Test func removingAStreamDoesntMoveItsWordsToTheLastOne() {
+        let chats = MultiviewChats()
+        update(chats, playing(lineup(2).0))
+        chats.sessions[0].draft.text = "for stream 1 only"
+        update(chats, single(2))
+        #expect(chats.draft(for: "did:plc:s2").text.isEmpty)
+    }
+
+    @Test func wordsAlreadyBeingSentStayBehind() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.sessions[1].draft.text = "hello and more"
+        chats.sessions[1].draft.sending = "hello"
+        s.teleport(ids[1], to: ref(9))
+        update(chats, playing(s))
+        #expect(chats.sessions[1].draft == ChatDraft(text: " and more"))
+    }
+
     @Test func stoppingOrSwitchingTVClears() {
         let chats = MultiviewChats()
         let (s, _) = lineup(2)

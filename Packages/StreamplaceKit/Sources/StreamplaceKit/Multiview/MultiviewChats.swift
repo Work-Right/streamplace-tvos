@@ -6,6 +6,15 @@ import Observation
 public struct ChatDraft: Equatable, Sendable {
     public var text = ""
     public var replyTo: ChatMessage?
+    /// What's being sent right now. It's still in `text` until that succeeds.
+    public var sending: String?
+
+    /// What to take along to another chat or page: not what's already on its way,
+    /// which would otherwise sit there ready to be sent twice.
+    var remainder: ChatDraft {
+        guard let sending, text.hasPrefix(sending) else { return ChatDraft(text: text, replyTo: replyTo) }
+        return ChatDraft(text: String(text.dropFirst(sending.count)))
+    }
 
     public init(text: String = "", replyTo: ChatMessage? = nil) {
         self.text = text
@@ -86,7 +95,11 @@ public final class MultiviewChats {
         guard let new = nowPlaying.multiview, !new.tiles.isEmpty else {
             // One stream now: hand its draft to the normal stream page.
             let did = nowPlaying.streamer.did
-            let draft = sessions.first { $0.streamer.did == did }?.draft ?? singleDrafts[did]
+            var draft = sessions.first { $0.streamer.did == did }?.draft.remainder ?? singleDrafts[did]
+            // The other stream teleported into this one.
+            if draft?.text.isEmpty != false, let from = nowPlaying.movedFrom, let gone = sessions.first(where: { $0.streamer.did == from }) {
+                draft = ChatDraft(text: gone.draft.remainder.text)
+            }
             clear(keeping: tvID)
             if let draft { singleDrafts[did] = draft }
             return
@@ -99,7 +112,7 @@ public final class MultiviewChats {
             // Same tile, new streamer: a teleport. Keep the words, but the message
             // being answered is in the chat we're leaving. (Without `movedFrom` the
             // TV app restarted and reused the number: nothing to carry over.)
-            if let existing, tile.movedFrom != nil { draft = ChatDraft(text: existing.draft.text) }
+            if let existing, tile.movedFrom != nil { draft = ChatDraft(text: existing.draft.remainder.text) }
             let session = Session(id: tile.id, streamer: tile.streamer, room: makeRoom(tile.streamer), draft: draft)
             session.room.start()
             return session
@@ -109,7 +122,7 @@ public final class MultiviewChats {
         for gone in old where !sessions.contains(where: { $0 === gone }) {
             gone.room.stop()
             let joined = session(new.destination(of: gone.id))
-            if let joined, joined.id != gone.id, joined.draft.text.isEmpty { joined.draft.text = gone.draft.text }
+            if let joined, joined.id != gone.id, joined.draft.text.isEmpty { joined.draft.text = gone.draft.remainder.text }
             if selectedID == gone.id {
                 next = joined.flatMap { blocked.contains($0.streamer.did) ? nil : $0.id }
             }
@@ -123,7 +136,7 @@ public final class MultiviewChats {
     }
 
     /// Remembers what's typed on the page of a stream the TV plays on its own.
-    public func remember(_ draft: ChatDraft, for did: String) { singleDrafts[did] = draft }
+    public func remember(_ draft: ChatDraft, for did: String) { singleDrafts[did] = draft.remainder }
 
     public func draft(for did: String) -> ChatDraft { singleDrafts[did] ?? ChatDraft() }
 

@@ -18,6 +18,8 @@ struct MultiviewScreen: View {
     @State private var highlightTiles: [TileID] = []
     /// Set for a moment after we move the highlight ourselves.
     @State private var settling: Task<Void, Never>?
+    /// When a hold menu or the picker last started closing.
+    @State private var overlayClosing: ContinuousClock.Instant?
     @State private var showPicker = false
     /// True while the remote is in use: shows names and the "+" slot.
     @State private var active = true
@@ -91,7 +93,7 @@ struct MultiviewScreen: View {
             if !Task.isCancelled { active = false }
         }
         .sheet(isPresented: $showPicker) {
-            StreamPicker(excluding: Set(lineup.tiles.map(\.streamer.did))) { model.apply(.add(streamer: $0)) }
+            StreamPicker(excluding: Set(lineup.tiles.map(\.streamer.did))) { choose(.add(streamer: $0)) }
                 .environment(model)
         }
     }
@@ -123,11 +125,11 @@ struct MultiviewScreen: View {
     @ViewBuilder
     private func menu(for tile: MultiviewState.Tile, session: StreamSession, isFull: Bool) -> some View {
         if isFull {
-            Button("Back to Multiview", systemImage: "rectangle.grid.2x2") { model.apply(.exitFullScreen) }
+            Button("Back to Multiview", systemImage: "rectangle.grid.2x2") { choose(.exitFullScreen) }
         } else {
-            Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") { model.apply(.fullScreen(tile: tile.id)) }
+            Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") { choose(.fullScreen(tile: tile.id)) }
             if !(lineup.layout.isStrip && lineup.big == tile.id) {
-                Button("Make Big", systemImage: "rectangle.inset.filled") { model.apply(.makeBig(tile: tile.id)) }
+                Button("Make Big", systemImage: "rectangle.inset.filled") { choose(.makeBig(tile: tile.id)) }
             }
             Menu("Layout", systemImage: "rectangle.3.group") {
                 layoutButton(.grid, "Same Size", "rectangle.grid.2x2")
@@ -136,20 +138,26 @@ struct MultiviewScreen: View {
             }
         }
         Button(model.multiviewChatVisible ? "Hide Chat" : "Show Chat", systemImage: "bubble.left.and.bubble.right") {
-            model.apply(.setChat(visible: !model.multiviewChatVisible))
+            choose(.setChat(visible: !model.multiviewChatVisible))
         }
         if case .failed = session.playback.problem {
             Button("Try Again", systemImage: "arrow.clockwise") { session.playback.retry() }
         }
         if !isFull {
-            Button("Remove", systemImage: "minus.circle", role: .destructive) { model.apply(.remove(tile: tile.id)) }
+            Button("Remove", systemImage: "minus.circle", role: .destructive) { choose(.remove(tile: tile.id)) }
         }
     }
 
     private func layoutButton(_ layout: MultiviewLayout, _ title: String, _ image: String) -> some View {
-        Button { model.apply(.setLayout(layout)) } label: {
+        Button { choose(.setLayout(layout)) } label: {
             Label(title, systemImage: lineup.layout == layout ? "checkmark" : image)
         }
+    }
+
+    /// A hold-menu choice.
+    private func choose(_ command: MultiviewCommand) {
+        overlayClosing = .now
+        model.apply(command)
     }
 
     /// Its space is always reserved and it can always take the highlight, so
@@ -212,12 +220,14 @@ struct MultiviewScreen: View {
 
     /// Moves the highlight. A menu or sheet that's still closing then puts it
     /// on a tile of the system's choosing, so hold it in place until that's over.
+    /// Otherwise let go almost at once, or it fights the viewer's next press.
     private func moveHighlight(to target: Target) {
         settling?.cancel()
         highlight = target
         focus = target
+        let closing = overlayClosing.map { $0.duration(to: .now) < .seconds(1) } ?? false
         settling = Task {
-            for _ in 0..<10 {
+            for _ in 0..<(closing ? 10 : 1) {
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { return }
                 if focus != target { focus = target }
