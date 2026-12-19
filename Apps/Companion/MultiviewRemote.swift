@@ -92,16 +92,19 @@ struct MultiviewRemoteScreen: View {
                     Image(systemName: "rectangle.topthird.inset.filled").accessibilityLabel("Others above").tag(MultiviewLayout.stripAbove)
                 }
                 .pickerStyle(.segmented)
+                .disabled(!connected)
                 Button { model.multiview(.setChat(visible: !snapshot.chatVisible)) } label: {
                     Image(systemName: snapshot.chatVisible ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right")
                         .frame(minWidth: 32, minHeight: 28)
                 }
                 .accessibilityLabel(snapshot.chatVisible ? "Hide chat on TV" : "Show chat on TV")
+                .disabled(!connected)
                 if snapshot.fullScreen != nil {
                     Button { model.multiview(.exitFullScreen) } label: {
                         Image(systemName: "arrow.down.right.and.arrow.up.left").frame(minWidth: 32, minHeight: 28)
                     }
                     .accessibilityLabel("Back to multiview on TV")
+                    .disabled(!connected)
                 }
                 Button { setCollapsed(true) } label: {
                     Image(systemName: "chevron.up").frame(minWidth: 32, minHeight: 28)
@@ -109,7 +112,6 @@ struct MultiviewRemoteScreen: View {
                 .accessibilityLabel("Hide TV controls")
             }
             .buttonStyle(.bordered)
-            .disabled(!connected)
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -169,7 +171,7 @@ private struct TVMap: View {
             ZStack(alignment: .topLeading) {
                 ForEach(snapshot.tiles) { tile in
                     if let index = snapshot.tiles.firstIndex(of: tile), frames.tiles.indices.contains(index) {
-                        tileMenu(tile).placed(in: frames.tiles[index])
+                        tileMenu(tile).accessibilityIdentifier("map-\(index + 1)").placed(in: frames.tiles[index])
                     }
                 }
                 if let plus = frames.plus {
@@ -179,6 +181,7 @@ private struct TVMap: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Add a stream")
+                    .accessibilityIdentifier("map-plus")
                     .placed(in: plus)
                 }
                 if let chat = frames.chat {
@@ -275,9 +278,10 @@ private struct ChatSwitcher: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(chats.sessions) { session in
+                    ForEach(Array(chats.sessions.enumerated()), id: \.element.id) { index, session in
                         chip(session, selected: chats.selectedID == session.id,
-                             audible: chats.snapshot?.audible == session.id).id(session.id)
+                             audible: chats.snapshot?.audible == session.id)
+                            .accessibilityIdentifier("chat-\(index + 1)")
                     }
                 }
                 .padding(.horizontal)
@@ -341,6 +345,8 @@ private struct AddToTVSheet: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }

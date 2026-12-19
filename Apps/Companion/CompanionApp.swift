@@ -72,8 +72,10 @@ struct RootView: View {
         }
         #if DEBUG
         .onChange(of: model.companion.discovered) { _, tvs in
-            // -SPPairCode <code>: pair with the first TV found (simulator testing).
-            if let code = UserDefaults.standard.string(forKey: "SPPairCode"), let tv = tvs.first,
+            // -SPPairCode <code>: pair with the first TV found, or with the one called
+            // -SPPairTV <name>, so a real TV on the network is left alone (simulator testing).
+            let wanted = UserDefaults.standard.string(forKey: "SPPairTV")
+            if let code = UserDefaults.standard.string(forKey: "SPPairCode"), let tv = tvs.first(where: { wanted == nil || $0.name == wanted }),
                case .idle = model.companion.state {
                 UserDefaults.standard.removeObject(forKey: "SPPairCode")
                 model.companion.connect(to: tv, code: code)

@@ -155,6 +155,9 @@ chat and remote control. See `README.md`.
   holds user credentials.
 - `Apps/Companion`: pairing and remote, chat, sign-in (Keychain).
 - `Apps/Shared`: UI shared by both apps.
+- Multiview (ADR 0005): rules, geometry and messages in the kit's `Multiview/`;
+  `TVAppModel` owns the players (`StreamSession`); the phone's map and chat
+  switcher are in `Apps/Companion/MultiviewRemote.swift`.
 - `project.yml` is the xcodegen spec; the `.xcodeproj` is generated and gitignored.
 - `infra/node.sh` runs a local Streamplace node in Docker.
 - Upstream source for reference: `Work-Right/streamplace` (fork), cloned at

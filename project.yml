@@ -118,6 +118,20 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(SP_BUNDLE_PREFIX).tv.uitests
         TARGETED_DEVICE_FAMILY: "3"
 
+  # Drives a paired TV's multiview from the phone app. Skips without one.
+  StreamplaceCompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/CompanionUITests
+    dependencies:
+      - target: StreamplaceCompanion
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(SP_BUNDLE_PREFIX).companion.uitests
+        TARGETED_DEVICE_FAMILY: "1,2"
+
 schemes:
   StreamplaceTV:
     build:
@@ -134,3 +148,6 @@ schemes:
         StreamplaceCompanion: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [StreamplaceCompanionUITests]

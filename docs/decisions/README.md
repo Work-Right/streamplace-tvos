@@ -50,3 +50,4 @@ Based on Michael Nygard's original format:
 <!-- Update this list as you add ADRs -->
 
 - [0001 — Record architecture decisions](0001-record-architecture-decisions.md)
+- [0005 — Multiview](0005-multiview.md)
