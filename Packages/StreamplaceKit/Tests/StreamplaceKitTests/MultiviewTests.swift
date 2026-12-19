@@ -387,3 +387,161 @@ struct MultiviewLinkTests {
         #expect(received == [.multiview(.hear(tile: 2))])
     }
 }
+
+@Suite("Multiview chats on the phone")
+@MainActor
+struct MultiviewChatsTests {
+    private static let api = StreamplaceAPI(nodeURL: URL(string: "http://127.0.0.1:9")!)
+
+    private func playing(_ state: MultiviewState) -> CompanionMessage.NowPlaying {
+        let snap = MultiviewSnapshot(state: state, chatVisible: false) { _ in ("t", .playing) }
+        return .init(streamer: snap.current!.streamer, title: "t", nodeURL: Self.api.nodeURL, chatOverlayVisible: false, multiview: snap)
+    }
+
+    private func single(_ n: Int) -> CompanionMessage.NowPlaying {
+        .init(streamer: ref(n), title: "t", nodeURL: Self.api.nodeURL, chatOverlayVisible: false)
+    }
+
+    private func update(_ chats: MultiviewChats, _ np: CompanionMessage.NowPlaying?, tv: String = "tv", blocked: Set<String> = []) {
+        chats.update(np, tvID: tv, blocked: blocked) { ChatRoom(streamer: $0.did, api: Self.api) }
+    }
+
+    private func message(_ n: Int, from did: String = "did:plc:viewer", secondsFromNow: TimeInterval) throws -> ChatMessage {
+        let date = ISO8601DateFormatter().string(from: Date().addingTimeInterval(secondsFromNow))
+        let json = """
+        {"uri":"at://\(did)/place.stream.chat.message/\(n)","cid":"c\(n)","author":{"did":"\(did)","handle":"v.test"},
+         "record":{"text":"hi","createdAt":"\(date)","streamer":"did:plc:s1"},"indexedAt":"\(date)"}
+        """
+        return try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+    }
+
+    @Test func startsOnTheAudibleStreamThenStaysPut() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        s.hear(ids[1])
+        update(chats, playing(s))
+        #expect(chats.selectedID == ids[1])
+        s.hear(ids[2])
+        update(chats, playing(s))
+        #expect(chats.selectedID == ids[1])
+        chats.select(ids[0])
+        #expect(chats.selectedID == ids[0])
+    }
+
+    @Test func chatsKeepTheirRoomAndDraftAcrossUpdates() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.sessions[1].draft.text = "half a thou"
+        let room = chats.sessions[1].room
+        s.makeBig(ids[1])
+        s.hear(ids[2])
+        update(chats, playing(s))
+        #expect(chats.sessions.map(\.id) == s.tiles.map(\.id))
+        #expect(chats.sessions[0].room === room)
+        #expect(chats.sessions[0].draft.text == "half a thou")
+    }
+
+    @Test func removedStreamMovesYouToTheAudibleOne() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.select(ids[2])
+        let room = chats.sessions[2].room
+        s.hear(ids[1])
+        s.remove(ids[2])
+        update(chats, playing(s))
+        #expect(chats.selectedID == ids[1])
+        #expect(room.connection == .stopped)
+        #expect(chats.sessions.count == 2)
+    }
+
+    @Test func teleportKeepsTheWordsAndDropsTheReply() throws {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.select(ids[1])
+        chats.sessions[1].draft = ChatDraft(text: "wait for me", replyTo: try message(1, secondsFromNow: 0))
+        s.teleport(ids[1], to: ref(9))
+        update(chats, playing(s))
+        #expect(chats.selectedID == ids[1])
+        #expect(chats.selected?.streamer == ref(9))
+        #expect(chats.selected?.draft == ChatDraft(text: "wait for me"))
+    }
+
+    @Test func teleportIntoAnotherTileCarriesTheDraftOver() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.select(ids[2])
+        chats.sessions[2].draft.text = "hello"
+        s.teleport(ids[2], to: ref(2))
+        update(chats, playing(s))
+        #expect(chats.selectedID == ids[1])
+        #expect(chats.selected?.draft.text == "hello")
+    }
+
+    @Test func teleportToSomeoneBlockedDoesntTakeYouThere() {
+        let chats = MultiviewChats()
+        var (s, ids) = lineup(3)
+        update(chats, playing(s))
+        chats.select(ids[1])
+        s.teleport(ids[1], to: ref(9))
+        update(chats, playing(s), blocked: ["did:plc:s9"])
+        #expect(chats.selectedID == ids[0])
+        chats.select(ids[1])
+        update(chats, playing(s), blocked: ["did:plc:s9"])
+        #expect(chats.selectedID == ids[1]) // picked on purpose
+    }
+
+    @Test func aRestartedTVDoesntInheritDrafts() {
+        let chats = MultiviewChats()
+        update(chats, playing(lineup(2).0))
+        chats.sessions[0].draft.text = "old"
+        var fresh = MultiviewState()
+        fresh.add(ref(7))
+        fresh.add(ref(8))
+        update(chats, playing(fresh))
+        #expect(chats.sessions.map(\.streamer) == [ref(7), ref(8)])
+        #expect(chats.sessions[0].draft.text.isEmpty)
+    }
+
+    @Test func draftsSurviveGoingToOneStreamAndBack() {
+        let chats = MultiviewChats()
+        let (s, _) = lineup(2)
+        update(chats, playing(s))
+        chats.sessions[1].draft.text = "still typing"
+        update(chats, single(2))
+        #expect(chats.sessions.isEmpty)
+        #expect(chats.draft(for: "did:plc:s2").text == "still typing")
+        #expect(chats.draft(for: "did:plc:s1").text.isEmpty)
+        update(chats, playing(s))
+        #expect(chats.sessions[1].draft.text == "still typing")
+    }
+
+    @Test func stoppingOrSwitchingTVClears() {
+        let chats = MultiviewChats()
+        let (s, _) = lineup(2)
+        update(chats, playing(s))
+        update(chats, nil)
+        #expect(chats.sessions.isEmpty)
+        update(chats, playing(s))
+        chats.sessions[0].draft.text = "for the other TV"
+        update(chats, playing(s), tv: "bedroom")
+        #expect(chats.sessions[0].draft.text.isEmpty)
+    }
+
+    @Test func unreadCountsOnlyNewMessagesFromPeopleYouSee() throws {
+        let chats = MultiviewChats()
+        update(chats, playing(lineup(2).0))
+        let session = chats.sessions[1]
+        session.room.insertLocal(try message(1, secondsFromNow: -60)) // history
+        #expect(session.unread() == 0)
+        session.room.insertLocal(try message(2, secondsFromNow: 5))
+        session.room.insertLocal(try message(3, from: "did:plc:troll", secondsFromNow: 6))
+        #expect(session.unread() == 2)
+        #expect(session.unread(excluding: ["did:plc:troll"]) == 1)
+        chats.select(session.id)
+        #expect(session.unread() == 0)
+    }
+}

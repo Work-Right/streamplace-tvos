@@ -31,7 +31,10 @@ struct TVFollowScreen: View {
     @Environment(CompanionModel.self) private var model
 
     var body: some View {
-        if let np = model.companion.nowPlaying {
+        if !model.tvChats.sessions.isEmpty {
+            // Stays up while the link to the TV is down, so drafts aren't lost.
+            MultiviewRemoteScreen()
+        } else if let np = model.companion.nowPlaying {
             StreamScreen(streamer: np.streamer).id(np.streamer.did)
         } else {
             ContentUnavailableView("Nothing playing on the TV", systemImage: "appletv",
@@ -135,9 +138,16 @@ struct ConnectedTVView: View {
         if let np = model.companion.nowPlaying {
             NavigationLink(value: TVFollow()) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Now playing").font(.caption).foregroundStyle(.secondary)
-                    Text(np.title).font(.subheadline).fontWeight(.semibold).lineLimit(2)
-                    Text("@\(np.streamer.handle) · open chat").font(.caption).foregroundStyle(.secondary)
+                    if let multiview = np.multiview {
+                        Text("Now playing").font(.caption).foregroundStyle(.secondary)
+                        Text("Multiview · \(multiview.tiles.count) streams").font(.subheadline).fontWeight(.semibold)
+                        Text("\(multiview.tiles.map(model.name(of:)).joined(separator: ", ")) · controls and chat")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    } else {
+                        Text("Now playing").font(.caption).foregroundStyle(.secondary)
+                        Text(np.title).font(.subheadline).fontWeight(.semibold).lineLimit(2)
+                        Text("@\(np.streamer.handle) · open chat").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             Toggle(isOn: Binding(get: { np.chatOverlayVisible }, set: { model.setTVChatOverlay($0) })) {

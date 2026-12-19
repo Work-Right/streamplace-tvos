@@ -96,9 +96,12 @@ struct StreamScreen: View {
             // The message being answered is in the chat we're leaving.
             draft.replyTo = nil
         }
-        .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
-            if did == current.did { awaitingTVTeleport = false }
+        .onChange(of: model.companion.nowPlaying) { _, playing in
+            if playing?.shows(current.did) == true { awaitingTVTeleport = false }
         }
+        // If this stream joins or leaves a multiview on the TV, the words come along.
+        .onAppear { if isOnTV, draft.text.isEmpty { draft = model.tvChats.draft(for: current.did) } }
+        .onChange(of: draft) { _, new in if isOnTV { model.tvChats.remember(new, for: current.did) } }
         // If the TV never follows (it was switched away, or disconnected), stop waiting.
         .task(id: awaitingTVTeleport) {
             guard awaitingTVTeleport else { return }
@@ -191,9 +194,9 @@ struct StreamScreen: View {
     // MARK: Pieces
 
     private var isOnTV: Bool {
-        guard let tv = model.companion.nowPlaying?.streamer.did else { return false }
+        guard let tv = model.companion.nowPlaying else { return false }
         // The TV may follow a teleport a moment before this screen does.
-        return tv == current.did || tv == room?.state.activeTeleport?.target
+        return tv.shows(current.did) || room?.state.activeTeleport.map { tv.shows($0.target) } == true
     }
     private var showsLocalVideo: Bool { !(isOnTV || awaitingTVTeleport) || watchHereToo }
     /// The TV has the video and the viewer collapsed its box: chat fills the screen.
@@ -297,7 +300,10 @@ struct StreamScreen: View {
                         Image(systemName: "appletv.fill").accessibilityLabel("TV controls")
                     }
                 } else {
-                    Button { model.playOnTV(current) } label: {
+                    Menu {
+                        Button("Play on TV", systemImage: "appletv") { model.playOnTV(current) }
+                        AddToTVButton(streamer: current)
+                    } label: {
                         Image(systemName: "appletv").accessibilityLabel("Play on TV")
                     }
                 }

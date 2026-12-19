@@ -220,6 +220,12 @@ final class TVAppModel {
         return lineup.canAdd([playing] + (other.map { [$0] } ?? []))
     }
 
+    /// Whether the lineup could take the playing stream and one more.
+    private var hasRoomForAnother: Bool {
+        guard let playing = playingRef else { return true }
+        return lineup.tiles.count + (lineup.tile(streamer: playing.did) == nil ? 1 : 0) < lineup.limit
+    }
+
     /// Whether the lineup would have something to show beside the playing stream.
     var lineupHasOthers: Bool {
         guard let playing = playingRef else { return false }
@@ -292,7 +298,9 @@ final class TVAppModel {
             addPlayingToMultiview(with: streamer)
         case .idle:
             if lineup.tiles.isEmpty { return play(streamer) }
-            guard lineup.add(streamer) != nil else { return }
+            // With no room, still open it: the phone asked for something to play,
+            // and from there it can see what to take out.
+            lineup.add(streamer)
             if lineup.tiles.count > 1 { watchMultiview() } else { play(streamer) }
         }
     }
@@ -346,7 +354,7 @@ final class TVAppModel {
             companion.publish(nil)
         case .single(let session):
             companion.publish(.init(streamer: session.streamer, title: session.title, nodeURL: nodeURL,
-                                    chatOverlayVisible: chatOverlayVisible))
+                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother))
         case .multiview:
             let snapshot = MultiviewSnapshot(state: lineup, chatVisible: multiviewChatVisible) { tile in
                 let session = sessions[tile.id]

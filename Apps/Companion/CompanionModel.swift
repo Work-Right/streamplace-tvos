@@ -60,6 +60,34 @@ final class CompanionModel {
         companion.send(.stop)
     }
 
+    func multiview(_ command: MultiviewCommand) {
+        companion.send(.multiview(command))
+    }
+
+    /// The chats of the TV's multiview.
+    let tvChats = MultiviewChats()
+
+    /// Brings the multiview chats up to date with the TV. A dropped link leaves
+    /// them alone; disconnecting on purpose ends them.
+    func syncTVChats() {
+        switch companion.state {
+        case .connected(let tv) where companion.nowPlayingIsCurrent:
+            tvChats.update(companion.nowPlaying, tvID: tv.tvID, blocked: blockedLocally) { streamer in
+                makeChatRoom(for: streamer, nodeURL: companion.nowPlaying?.nodeURL)
+            }
+            let dids = tvChats.sessions.map(\.streamer.did)
+            if !dids.isEmpty { Task { await loadAvatars(dids) } }
+        case .idle, .needsCode:
+            tvChats.clear()
+        default:
+            break
+        }
+    }
+
+    func name(of tile: MultiviewSnapshot.Tile) -> String {
+        avatars[tile.streamer.did]?.name ?? "@\(tile.streamer.handle)"
+    }
+
     // MARK: Chat
 
     /// A chat room for a streamer. A TV-supplied node gets the same validation
@@ -71,7 +99,7 @@ final class CompanionModel {
 
     /// The node to use for a streamer: the TV's if it's playing them, else ours.
     func nodeURL(for streamer: ProfileRef) -> URL {
-        if let np = companion.nowPlaying, np.streamer.did == streamer.did,
+        if let np = companion.nowPlaying, np.shows(streamer.did),
            let url = try? StreamplaceAPI.normalizeNodeURL(np.nodeURL.absoluteString) {
             return url
         }

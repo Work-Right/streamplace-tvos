@@ -129,14 +129,18 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
         /// Set while the TV shows several streams. The fields above then describe
         /// the one you hear, so older phone builds still follow along.
         public let multiview: MultiviewSnapshot?
+        /// While one stream plays: whether the TV's saved multiview has no room
+        /// for it and another. Nil from older builds.
+        public let multiviewFull: Bool?
 
         public init(streamer: ProfileRef, title: String, nodeURL: URL, chatOverlayVisible: Bool,
-                    multiview: MultiviewSnapshot? = nil) {
+                    multiview: MultiviewSnapshot? = nil, multiviewFull: Bool? = nil) {
             self.streamer = streamer
             self.title = title
             self.nodeURL = nodeURL
             self.chatOverlayVisible = chatOverlayVisible
             self.multiview = multiview
+            self.multiviewFull = multiviewFull
         }
 
         public init(from decoder: Decoder) throws {
@@ -148,7 +152,11 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
             // A snapshot we can't read mustn't cost us the rest of the message.
             let snapshot = (try? c.decodeIfPresent(MultiviewSnapshot.self, forKey: .multiview)) ?? nil
             multiview = snapshot?.sanitized()
+            multiviewFull = (try? c.decodeIfPresent(Bool.self, forKey: .multiviewFull)) ?? nil
         }
+
+        /// Whether the TV has room to show one more stream beside this.
+        public var canAddStream: Bool { multiview.map { !$0.isFull } ?? (multiviewFull != true) }
 
         /// Whether the TV is showing this streamer, alone or in a multiview.
         public func shows(_ did: String) -> Bool {

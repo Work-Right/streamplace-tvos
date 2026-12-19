@@ -56,9 +56,12 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onChange(of: model.companion.nowPlaying) { _, _ in model.syncTVChats() }
+        .onChange(of: model.companion.nowPlayingIsCurrent) { _, _ in model.syncTVChats() }
         .onChange(of: model.companion.state) { _, state in
-            guard case .connected(let welcome) = state else { return }
+            guard case .connected(let welcome) = state else { return model.syncTVChats() }
             model.adoptTVNode(welcome.nodeURL)
+            model.syncTVChats()
             #if DEBUG
             // -SPPlayOnTV <did>: once connected, ask the TV to play this streamer.
             if let did = UserDefaults.standard.string(forKey: "SPPlayOnTV") {
@@ -84,7 +87,10 @@ struct RootView: View {
             }
             // -SPTab tv|account|search: start on another tab (screenshots).
             switch UserDefaults.standard.string(forKey: "SPTab") {
-            case "tv": tab = .tv
+            case "tv":
+                tab = .tv
+                // -SPOpenTVChat YES: go straight to the page for what the TV plays.
+                if UserDefaults.standard.bool(forKey: "SPOpenTVChat") { tvPath.append(TVFollow()) }
             case "account": tab = .account
             case "search": tab = .search
             default: break

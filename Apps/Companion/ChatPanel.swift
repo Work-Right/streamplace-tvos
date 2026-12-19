@@ -1,13 +1,6 @@
 import StreamplaceKit
 import SwiftUI
 
-/// An unsent message. The stream page owns it, because switching between chat
-/// and video layouts (rotation, Chat Only) rebuilds the chat panel.
-struct ChatDraft {
-    var text = ""
-    var replyTo: ChatMessage?
-}
-
 /// The chat for one stream: messages plus a composer when signed in.
 /// The stream page hosts it under the video (or beside it on iPad).
 struct ChatPanel: View {
