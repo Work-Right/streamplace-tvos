@@ -1,5 +1,13 @@
 [
   {
+    "hash": "b6f449a4a2de2b9a719da4938defcd6e242f7910",
+    "short_hash": "b6f449a",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T14:01:42-08:00",
+    "message": "fix(ios): PiP review findings (pause, close, teleport and quick-return cases)\n\n- A pause in the PiP window survives a teleport or a fall back to HLS.\n- After the viewer closes the window, nothing plays until they return.\n- Returning while PiP is still opening closes it once it has opened.\n- A teleport clears the old streamer's last frame, and closes the window\n  if the target isn't live.\n- Create the PiP controller on first use, not on every view init.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
     "hash": "e84b41fa6855eda3b0601875f2d3a7560d5297b3",
     "short_hash": "e84b41f",
     "author": "Bryan Guffey",

@@ -110,7 +110,8 @@ final class WebRTCPlayback {
 
     // MARK: Picture in Picture
 
-    /// Stops, and stays stopped until `returnedToApp()`.
+    /// Stops, and stays stopped until `returnedToApp()`. A pause isn't kept past
+    /// that: live video always plays in the app, which has no play button for it.
     func holdUntilReturn() {
         closedByViewer = true
         stop()

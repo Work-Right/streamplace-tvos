@@ -714,6 +714,28 @@
       "created_at": "2026-12-19T13:50:40.065734-08:00",
       "updated_at": "2026-12-19T13:50:40.065734-08:00",
       "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"commit\":\"e84b41f\",\"confidence\":90}"
+    },
+    {
+      "id": 66,
+      "change_id": "9e8eeae5-2da3-419e-8693-381b636598a4",
+      "node_type": "outcome",
+      "title": "Fixed 6 /code-review findings on WebRTC PiP",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:01:50.217862-08:00",
+      "updated_at": "2026-12-19T14:01:50.217862-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"commit\":\"b6f449a\",\"confidence\":85}"
+    },
+    {
+      "id": 67,
+      "change_id": "80860fb6-b121-497a-93d4-2a464a609b54",
+      "node_type": "outcome",
+      "title": "Latest build verified by Bryan on iPhone: auto PiP, pause/play, close, return",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:06:52.650629-08:00",
+      "updated_at": "2026-12-19T14:06:52.650629-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -1431,6 +1453,28 @@
       "weight": 1.0,
       "rationale": "result",
       "created_at": "2026-12-19T13:50:40.072793-08:00"
+    },
+    {
+      "id": 66,
+      "from_node_id": 64,
+      "to_node_id": 66,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "9e8eeae5-2da3-419e-8693-381b636598a4",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "review fixes",
+      "created_at": "2026-12-19T14:01:50.225585-08:00"
+    },
+    {
+      "id": 67,
+      "from_node_id": 64,
+      "to_node_id": 67,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "80860fb6-b121-497a-93d4-2a464a609b54",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "verified",
+      "created_at": "2026-12-19T14:06:52.658344-08:00"
     }
   ]
 }

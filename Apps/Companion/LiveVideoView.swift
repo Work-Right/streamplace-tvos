@@ -28,8 +28,9 @@ final class SampleBufferRenderer: NSObject, RTCVideoRenderer, @unchecked Sendabl
     // thread. The lock guards everything below.
     private let lock = NSLock()
     private let output: AVSampleBufferVideoRenderer
-    private var pool: CVPixelBufferPool?
-    private var poolSize = (width: 0, height: 0)
+    // Separate pools: a sideways frame's copy and its rotated result differ in size.
+    private var copies = NV12Pool()
+    private var rotated = NV12Pool()
     private var rotationSession: VTPixelRotationSession?
     private var format: CMVideoFormatDescription?
     private var paused = false
@@ -77,7 +78,7 @@ final class SampleBufferRenderer: NSObject, RTCVideoRenderer, @unchecked Sendabl
 
     private func copyToNV12(_ source: any RTCI420BufferProtocol) -> CVPixelBuffer? {
         let width = Int(source.width), height = Int(source.height)
-        guard let target = makeBuffer(width: width, height: height),
+        guard let target = copies.makeBuffer(width: width, height: height),
               CVPixelBufferLockBaseAddress(target, []) == kCVReturnSuccess else { return nil }
         defer { CVPixelBufferUnlockBaseAddress(target, []) }
         guard let luma = CVPixelBufferGetBaseAddressOfPlane(target, 0)?.assumingMemoryBound(to: UInt8.self),
@@ -114,28 +115,9 @@ final class SampleBufferRenderer: NSObject, RTCVideoRenderer, @unchecked Sendabl
         }
         VTSessionSetProperty(rotationSession, key: kVTPixelRotationPropertyKey_Rotation, value: angle)
         let sideways = rotation == ._90 || rotation == ._270
-        guard let target = makeBuffer(width: sideways ? height : width, height: sideways ? width : height),
+        guard let target = rotated.makeBuffer(width: sideways ? height : width, height: sideways ? width : height),
               VTPixelRotationSessionRotateImage(rotationSession, source, target) == noErr else { return nil }
         return target
-    }
-
-    /// An IOSurface-backed NV12 buffer, which the display layer requires.
-    private func makeBuffer(width: Int, height: Int) -> CVPixelBuffer? {
-        if pool == nil || poolSize != (width, height) {
-            let attributes: [CFString: Any] = [
-                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                kCVPixelBufferWidthKey: width,
-                kCVPixelBufferHeightKey: height,
-                kCVPixelBufferIOSurfacePropertiesKey: [CFString: Any](),
-            ]
-            pool = nil
-            CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attributes as CFDictionary, &pool)
-            poolSize = (width, height)
-        }
-        guard let pool else { return nil }
-        var buffer: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)
-        return buffer
     }
 
     // MARK: Pixel buffer → sample buffer
@@ -162,6 +144,30 @@ final class SampleBufferRenderer: NSObject, RTCVideoRenderer, @unchecked Sendabl
                                  Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
         }
         return sample
+    }
+}
+
+/// Reuses IOSurface-backed NV12 buffers, which the display layer requires.
+private struct NV12Pool {
+    private var pool: CVPixelBufferPool?
+    private var size = (width: 0, height: 0)
+
+    mutating func makeBuffer(width: Int, height: Int) -> CVPixelBuffer? {
+        if pool == nil || size != (width, height) {
+            let attributes: [CFString: Any] = [
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                kCVPixelBufferWidthKey: width,
+                kCVPixelBufferHeightKey: height,
+                kCVPixelBufferIOSurfacePropertiesKey: [CFString: Any](),
+            ]
+            pool = nil
+            CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attributes as CFDictionary, &pool)
+            size = (width, height)
+        }
+        guard let pool else { return nil }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &buffer)
+        return buffer
     }
 }
 
