@@ -1,6 +1,6 @@
 # Multiview (quad-box) on Apple TV, with the phone as second screen
 
-**Date:** 2026-12-19 · **Issue:** #48 · **Status:** revised after independent review; awaiting Bryan's approval
+**Date:** 2026-12-19 · **Issue:** #48 · **Status:** approved by Bryan 2026-12-19, after independent review
 
 ## Goal
 
@@ -9,11 +9,10 @@ hear, change how they're arranged, and open one full screen and come back. The
 iPhone/iPad app controls all of it and lets you switch between the streams'
 chats.
 
-**Decided by Bryan:** clicking a stream switches the sound to it. Moving the
-highlight never changes the sound. Full screen is in the hold-Select menu.
+**Decided by Bryan:**
 
-**Still to confirm with Bryan** (written below as recommended):
-
+- Clicking a stream switches the sound to it. Moving the highlight never
+  changes the sound. Full screen is in the hold-Select menu.
 - Playing one stream on its own leaves your saved multiview alone.
 - If one stream is full screen on the TV and you pick another to hear on the
   phone, full screen moves to that one.
