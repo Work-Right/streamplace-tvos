@@ -103,6 +103,12 @@ struct StreamScreen: View {
         .onChange(of: usesWebRTC) { _, _ in
             if showsLocalVideo, problem != .ended { startPlayback() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            webrtc.returnedToApp()
+        }
+        .onChange(of: webrtc.closedByViewer) { _, closed in
+            if !closed, showsLocalVideo, problem != .ended { startPlayback() }
+        }
         .onChange(of: room?.state.isEnded) { old, ended in
             if ended == true {
                 playback.markEnded()
@@ -138,6 +144,14 @@ struct StreamScreen: View {
     }
 
     private func startPlayback() {
+        // The viewer closed Picture in Picture; this runs again when they return.
+        if webrtc.closedByViewer { return }
+        if !usesWebRTC, webrtc.isPaused {
+            // Falling back to HLS while paused in PiP: the window can't move to
+            // the other player, and playing would be a surprise. Wait for them.
+            webrtc.holdUntilReturn()
+            return
+        }
         let api = StreamplaceAPI(nodeURL: nodeURL)
         if usesWebRTC {
             playback.stop()

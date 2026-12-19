@@ -19,15 +19,26 @@ final class WebRTCPlayback {
     /// Set after repeated non-offline failures; the screen falls back to HLS.
     private(set) var gaveUp = false
 
-    /// Frames are drawn here; add it to the view hierarchy once.
-    let videoView = LiveVideoView(frame: .zero)
-    @ObservationIgnored private let pip: LivePictureInPicture
+    /// The viewer closed the Picture in Picture window, which means "stop":
+    /// nothing should play again until they come back to the app.
+    private(set) var closedByViewer = false
     /// Paused from the Picture in Picture window. The connection stays up, so
     /// playing again resumes at the live edge.
-    private var pausedInPiP = false
-    /// What to restart when the viewer comes back after closing the PiP window.
-    private var restartOnReturn: (api: StreamplaceAPI, streamer: String)?
-    @ObservationIgnored private var foregroundObserver: (any NSObjectProtocol)?
+    private(set) var isPaused = false
+
+    /// Frames are drawn here; add it to the view hierarchy once. Created on
+    /// first use, because SwiftUI may build and drop extra copies of this object.
+    @ObservationIgnored private(set) lazy var videoView = LiveVideoView(frame: .zero)
+    @ObservationIgnored private lazy var pip: LivePictureInPicture = {
+        let pip = LivePictureInPicture(view: videoView)
+        pip.isPlaying = { [weak self] in self.map { $0.isPlaying && !$0.isPaused } ?? false }
+        pip.onSetPlaying = { [weak self] in self?.setPaused(!$0) }
+        pip.onClose = { [weak self] in
+            // Not if the app itself just stopped playback (stream ended, switched to HLS).
+            if let self, self.task != nil { self.holdUntilReturn() }
+        }
+        return pip
+    }()
 
     /// Output-only audio. WebRTC's default audio device enables the microphone
     /// even for receive-only calls, which kills an app with no mic usage string.
@@ -54,42 +65,33 @@ final class WebRTCPlayback {
     private var current: Session?
     private var videoTrack: RTCVideoTrack?
     private var task: Task<Void, Never>?
-    private var source: (api: StreamplaceAPI, streamer: String)?
-
-    init() {
-        pip = LivePictureInPicture(view: videoView)
-        pip.isPlaying = { [weak self] in self.map { $0.isPlaying && !$0.pausedInPiP } ?? false }
-        pip.onSetPlaying = { [weak self] in self?.setPaused(!$0) }
-        pip.onClose = { [weak self] in self?.closedPiP() }
-        foregroundObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.returnedToApp() }
-        }
-    }
-
-    isolated deinit {
-        if let foregroundObserver { NotificationCenter.default.removeObserver(foregroundObserver) }
-    }
+    private var streamer: String?
+    /// Whether the current streamer's video has been shown since `start`.
+    private var hasPlayed = false
 
     func start(api: StreamplaceAPI, streamer: String) {
-        // Picture in Picture stays open here: a teleport carries on in the same window.
+        // Picture in Picture stays open, and paused if it was: a teleport
+        // carries on in the same window.
         disconnect()
-        source = (api, streamer)
+        if streamer != self.streamer {
+            if self.streamer != nil { videoView.renderer.clear() } // not the last streamer's final frame
+            self.streamer = streamer
+        }
+        hasPlayed = false
         gaveUp = false
         problem = nil
+        pip.playbackStateChanged()
         task = Task { [weak self] in await self?.run(api: api, streamer: streamer) }
     }
 
     func stop() {
+        guard streamer != nil else { return } // never started
         disconnect()
+        setPaused(false)
         pip.stop()
     }
 
     private func disconnect() {
-        restartOnReturn = nil
-        source = nil
-        setPaused(false)
         task?.cancel()
         task = nil
         if let current { close(current) }
@@ -108,9 +110,24 @@ final class WebRTCPlayback {
 
     // MARK: Picture in Picture
 
+    /// Stops, and stays stopped until `returnedToApp()`.
+    func holdUntilReturn() {
+        closedByViewer = true
+        stop()
+    }
+
+    /// The app is on screen again: bring the video back inline. (Opening the
+    /// app from its icon otherwise leaves the PiP window up.)
+    func returnedToApp() {
+        guard streamer != nil else { return }
+        pip.stop()
+        setPaused(false)
+        closedByViewer = false
+    }
+
     private func setPaused(_ paused: Bool) {
-        guard paused != pausedInPiP else { return }
-        pausedInPiP = paused
+        guard paused != isPaused else { return }
+        isPaused = paused
         videoView.renderer.isPaused = paused
         if let current { applyPause(to: current) }
         pip.playbackStateChanged()
@@ -118,23 +135,8 @@ final class WebRTCPlayback {
 
     private func applyPause(to session: Session) {
         for t in session.peer.transceivers where t.mediaType == .audio {
-            t.receiver.track?.isEnabled = !pausedInPiP
+            t.receiver.track?.isEnabled = !isPaused
         }
-    }
-
-    /// Closing the window means "stop", as it does for AVPlayer: without this
-    /// the sound would carry on with no way to end it.
-    private func closedPiP() {
-        guard let source else { return } // already stopped by the app
-        disconnect()
-        restartOnReturn = source
-    }
-
-    private func returnedToApp() {
-        // Opening the app from its icon leaves the PiP window up; bring the video back inline.
-        pip.stop()
-        setPaused(false)
-        if let restartOnReturn { start(api: restartOnReturn.api, streamer: restartOnReturn.streamer) }
     }
 
     // MARK: Connection loop
@@ -150,6 +152,7 @@ final class WebRTCPlayback {
                 failures = 0
                 problem = nil
                 applyPause(to: s) // a reconnect while paused stays silent
+                hasPlayed = true
                 isPlaying = true
                 // Stay here until the connection fails for good or the task is cancelled.
                 await s.observer.waitForDisconnect()
@@ -164,6 +167,9 @@ final class WebRTCPlayback {
                 switch error {
                 case StreamplaceError.notLive:
                     problem = .offline
+                    // Teleported to someone who isn't live: the PiP window can't
+                    // say so, and would just stay black.
+                    if !hasPlayed { pip.stop() }
                 default:
                     failures += 1
                     if failures >= 2 {

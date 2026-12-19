@@ -44,6 +44,11 @@ final class SampleBufferRenderer: NSObject, RTCVideoRenderer, @unchecked Sendabl
         set { lock.withLock { paused = newValue } }
     }
 
+    /// Removes the frame on screen.
+    func clear() {
+        lock.withLock { output.flush(removingDisplayedImage: true) }
+    }
+
     func setSize(_ size: CGSize) {}
 
     func renderFrame(_ frame: RTCVideoFrame?) {
@@ -173,6 +178,8 @@ final class LivePictureInPicture: NSObject {
 
     private var controller: AVPictureInPictureController?
     private var isRestoring = false
+    private var isStarting = false
+    private var stopOnceStarted = false
 
     init(view: LiveVideoView) {
         super.init()
@@ -192,8 +199,12 @@ final class LivePictureInPicture: NSObject {
     }
 
     func stop() {
-        guard let controller, controller.isPictureInPictureActive else { return }
-        controller.stopPictureInPicture()
+        if isStarting {
+            // iOS ignores a stop during the opening animation.
+            stopOnceStarted = true
+        } else if let controller, controller.isPictureInPictureActive {
+            controller.stopPictureInPicture()
+        }
     }
 }
 
@@ -222,10 +233,18 @@ extension LivePictureInPicture: @preconcurrency AVPictureInPictureSampleBufferPl
 extension LivePictureInPicture: @preconcurrency AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
         isRestoring = false
+        isStarting = true
+        stopOnceStarted = false
+    }
+
+    func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        isStarting = false
+        if stopOnceStarted { controller.stopPictureInPicture() }
     }
 
     func pictureInPictureController(_ controller: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: any Error) {
+        isStarting = false
         print("PiP failed to start: \(error.localizedDescription)")
     }
 
