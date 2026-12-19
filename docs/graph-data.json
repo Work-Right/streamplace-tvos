@@ -736,6 +736,72 @@
       "created_at": "2026-12-19T14:06:52.650629-08:00",
       "updated_at": "2026-12-19T14:06:52.650629-08:00",
       "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":95}"
+    },
+    {
+      "id": 68,
+      "change_id": "eebba9c6-f7bc-45db-ab41-7b07f53b8360",
+      "node_type": "outcome",
+      "title": "Addressed PR-Agent findings on PR #7: separate pixel buffer pools; pause-on-return is by design",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:08:29.590894-08:00",
+      "updated_at": "2026-12-19T14:08:29.590894-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"commit\":\"5845769\",\"confidence\":90}"
+    },
+    {
+      "id": 69,
+      "change_id": "daab9495-0cae-4c07-a003-e8fa51109100",
+      "node_type": "outcome",
+      "title": "PR #7 merged",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:11:46.104209-08:00",
+      "updated_at": "2026-12-19T14:11:46.104209-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":100}"
+    },
+    {
+      "id": 70,
+      "change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "node_type": "goal",
+      "title": "Multiview (quad-box) on Apple TV with companion control and per-stream chat",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:23:50.840515-08:00",
+      "updated_at": "2026-12-19T14:23:50.840515-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":90,\"prompt\":\"Can we ship a quad-box on the Apple TV so I can multiple streams and navigate between them to mute/unmute and maybe make on bigger and put the other on the bottom or top or I could have all four the same size, or push one full screen and then go back to the quad box? Phone app should handle all the second screen stuff and let us switch between chats too!\"}"
+    },
+    {
+      "id": 71,
+      "change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "node_type": "option",
+      "title": "Own multiview surface: AVPlayerLayer tiles driven by a pure MultiviewState; keep AVPlayerViewController for single stream",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.202357-08:00",
+      "updated_at": "2026-12-19T14:25:37.202357-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":85}"
+    },
+    {
+      "id": 72,
+      "change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "node_type": "option",
+      "title": "Several embedded AVPlayerViewControllers, one per tile",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.219481-08:00",
+      "updated_at": "2026-12-19T14:25:37.219481-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":40}"
+    },
+    {
+      "id": 73,
+      "change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "node_type": "decision",
+      "title": "Click-to-hear multiview with AVPlayerLayer tiles; Bryan chose click over sound-follows-highlight",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.249554-08:00",
+      "updated_at": "2026-12-19T14:25:37.249554-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -1475,6 +1541,72 @@
       "weight": 1.0,
       "rationale": "verified",
       "created_at": "2026-12-19T14:06:52.658344-08:00"
+    },
+    {
+      "id": 68,
+      "from_node_id": 64,
+      "to_node_id": 68,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "eebba9c6-f7bc-45db-ab41-7b07f53b8360",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "review fixes",
+      "created_at": "2026-12-19T14:08:29.598411-08:00"
+    },
+    {
+      "id": 69,
+      "from_node_id": 64,
+      "to_node_id": 69,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "daab9495-0cae-4c07-a003-e8fa51109100",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "merged",
+      "created_at": "2026-12-19T14:11:46.111315-08:00"
+    },
+    {
+      "id": 70,
+      "from_node_id": 70,
+      "to_node_id": 71,
+      "from_change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "to_change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T14:25:37.226504-08:00"
+    },
+    {
+      "id": 71,
+      "from_node_id": 70,
+      "to_node_id": 72,
+      "from_change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "to_change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T14:25:37.233536-08:00"
+    },
+    {
+      "id": 72,
+      "from_node_id": 71,
+      "to_node_id": 73,
+      "from_change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "to_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen: full control of focus, layout and full screen without reloading",
+      "created_at": "2026-12-19T14:25:37.256499-08:00"
+    },
+    {
+      "id": 73,
+      "from_node_id": 72,
+      "to_node_id": 73,
+      "from_change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "to_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: transport UI and focus fight per tile",
+      "created_at": "2026-12-19T14:25:37.263719-08:00"
     }
   ]
 }
