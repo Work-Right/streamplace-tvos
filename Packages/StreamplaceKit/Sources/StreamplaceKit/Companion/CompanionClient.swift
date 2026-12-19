@@ -94,6 +94,12 @@ public final class CompanionClient {
         return nil
     }
 
+    /// Whether the connected TV can show several streams at once.
+    public var supportsMultiview: Bool {
+        if case .connected(let w) = state { return w.features?.contains(CompanionProtocol.multiviewFeature) == true }
+        return false
+    }
+
     // MARK: Discovery
 
     public func startBrowsing() {
@@ -354,7 +360,7 @@ public final class CompanionClient {
             guard case .connected = state else { return }
             nowPlaying = np
 
-        case .pong, .hello, .play, .stop, .setChatOverlay, .ping:
+        case .pong, .hello, .play, .stop, .setChatOverlay, .multiview, .ping:
             break
         }
     }

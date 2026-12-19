@@ -52,27 +52,6 @@ struct MultiviewBench: View {
     }
 }
 
-/// Video only, no controls.
-struct PlayerLayerView: UIViewRepresentable {
-    let player: AVPlayer
-
-    final class LayerView: UIView {
-        override static var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-    }
-
-    func makeUIView(context: Context) -> LayerView {
-        let view = LayerView()
-        view.playerLayer.videoGravity = .resizeAspect
-        view.playerLayer.player = player
-        return view
-    }
-
-    func updateUIView(_ view: LayerView, context: Context) {
-        if view.playerLayer.player !== player { view.playerLayer.player = player }
-    }
-}
-
 @MainActor
 @Observable
 private final class BenchRunner {
@@ -82,6 +61,7 @@ private final class BenchRunner {
     private(set) var nativePlayer = false
     private var urls: [URL] = []
     private var suspended = false
+    private var seenErrors: [Int: Int] = [:]
 
     func run(urls: [URL]) async {
         guard players.isEmpty else { return }
@@ -150,6 +130,10 @@ private final class BenchRunner {
             let fps = item.tracks.map(\.currentVideoFrameRate).max() ?? 0
             let size = item.presentationSize
             let errors = item.errorLog()?.events.count ?? 0
+            if errors != seenErrors[i, default: 0], let last = item.errorLog()?.events.last {
+                print("BENCH tile=\(i) error \(last.errorDomain) \(last.errorStatusCode) \(last.errorComment ?? "")")
+            }
+            seenErrors[i] = errors
             let state = ["paused", "waiting", "playing"][min(2, p.timeControlStatus.rawValue)]
             print(String(format: "BENCH tile=%d %@ %.0fx%.0f fps=%.1f stalls=%d dropped=%d watched=%.0f events=%d errors=%d err=%@",
                          i, state, size.width, size.height, fps, stalls, dropped, watched, events.count, errors,

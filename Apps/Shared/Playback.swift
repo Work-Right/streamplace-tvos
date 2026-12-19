@@ -17,6 +17,10 @@ final class PlaybackController {
     private(set) var problem: Problem?
     /// True while frames are actually playing (not buffering or paused).
     private(set) var isPlaying = false
+    var isMuted: Bool {
+        get { player.isMuted }
+        set { player.isMuted = newValue }
+    }
     private var url: URL?
     private var title = ""
     private var subtitle = ""

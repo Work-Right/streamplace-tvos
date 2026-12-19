@@ -19,7 +19,11 @@ import Foundation
 ///    server|clientNonce|tvNonce)`, so the phone knows it is talking to the
 ///    TV it paired with, not something squatting on its Bonjour name.
 /// 5. The TV pushes `.nowPlaying` whenever playback changes. The phone may
-///    send the `.play`, `.stop` and `.setChatOverlay` remote commands.
+///    send the `.play`, `.stop` and `.setChatOverlay` remote commands, and
+///    `.multiview` ones if the TV's welcome lists that feature.
+///
+/// Additions stay compatible without a new `version`: peers skip message types
+/// they don't know, and new fields are optional.
 ///
 /// Threat model: the channel is plain TCP on the local network. The token
 /// handed out at pairing grants only remote control of this TV, and the
@@ -32,6 +36,8 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
     case play(streamer: ProfileRef)
     case stop
     case setChatOverlay(visible: Bool)
+    /// Only for TVs whose welcome lists `CompanionProtocol.multiviewFeature`.
+    case multiview(MultiviewCommand)
     case ping
 
     // TV → phone
@@ -101,13 +107,17 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
         public let newToken: String?
         /// Present only when this connection authenticated with a token.
         public let serverProof: String?
+        /// What this TV can do beyond the original commands. Nil from older builds.
+        public let features: [String]?
 
-        public init(tvID: String, tvName: String, nodeURL: URL, newToken: String?, serverProof: String?) {
+        public init(tvID: String, tvName: String, nodeURL: URL, newToken: String?, serverProof: String?,
+                    features: [String]? = CompanionProtocol.features) {
             self.tvID = tvID
             self.tvName = tvName
             self.nodeURL = nodeURL
             self.newToken = newToken
             self.serverProof = serverProof
+            self.features = features
         }
     }
 
@@ -116,12 +126,33 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
         public let title: String
         public let nodeURL: URL
         public let chatOverlayVisible: Bool
+        /// Set while the TV shows several streams. The fields above then describe
+        /// the one you hear, so older phone builds still follow along.
+        public let multiview: MultiviewSnapshot?
 
-        public init(streamer: ProfileRef, title: String, nodeURL: URL, chatOverlayVisible: Bool) {
+        public init(streamer: ProfileRef, title: String, nodeURL: URL, chatOverlayVisible: Bool,
+                    multiview: MultiviewSnapshot? = nil) {
             self.streamer = streamer
             self.title = title
             self.nodeURL = nodeURL
             self.chatOverlayVisible = chatOverlayVisible
+            self.multiview = multiview
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            streamer = try c.decode(ProfileRef.self, forKey: .streamer)
+            title = try c.decode(String.self, forKey: .title)
+            nodeURL = try c.decode(URL.self, forKey: .nodeURL)
+            chatOverlayVisible = try c.decode(Bool.self, forKey: .chatOverlayVisible)
+            // A snapshot we can't read mustn't cost us the rest of the message.
+            let snapshot = (try? c.decodeIfPresent(MultiviewSnapshot.self, forKey: .multiview)) ?? nil
+            multiview = snapshot?.sanitized()
+        }
+
+        /// Whether the TV is showing this streamer, alone or in a multiview.
+        public func shows(_ did: String) -> Bool {
+            streamer.did == did || multiview?.tile(streamer: did) != nil
         }
     }
 
@@ -139,6 +170,9 @@ public enum CompanionProtocol {
     public static let bonjourType = "_spcompanion._tcp"
     public static let txtTVIDKey = "tvid"
     public static let pairingCodeLength = 6
+    public static let multiviewFeature = "multiview"
+    /// What this build's TV side supports.
+    public static let features = [multiviewFeature]
 
     /// Generates a numeric pairing code suitable for showing on a TV.
     public static func makePairingCode() -> String {
@@ -203,6 +237,7 @@ extension CompanionMessage {
         case .play: "play"
         case .stop: "stop"
         case .setChatOverlay(let v): "setChatOverlay(\(v))"
+        case .multiview: "multiview"
         case .ping: "ping"
         case .challenge: "challenge"
         case .welcome(let w): "welcome(newToken=\(w.newToken != nil), serverProof=\(w.serverProof != nil))"
