@@ -637,6 +637,72 @@
       "created_at": "2026-12-12T12:58:14.493442-08:00",
       "updated_at": "2026-12-12T12:58:14.493442-08:00",
       "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"commit\":\"98c6dbb\",\"confidence\":85}"
+    },
+    {
+      "id": 59,
+      "change_id": "83cfe7c7-8341-44a6-8c7b-1b18da209b43",
+      "node_type": "outcome",
+      "title": "PR #6 merged; build installed on both Apple TVs and iPhone, awaiting real-teleport test",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-12T20:22:39.792232-08:00",
+      "updated_at": "2026-12-12T20:22:39.792232-08:00",
+      "metadata_json": "{\"branch\":\"sesh/enable-teleport-feature-support\",\"confidence\":85}"
+    },
+    {
+      "id": 60,
+      "change_id": "b00423cf-fbf4-4289-a610-0063e575cf39",
+      "node_type": "goal",
+      "title": "Start PiP when the iOS app is backgrounded",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T13:44:28.264931-08:00",
+      "updated_at": "2026-12-19T13:44:28.264931-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":95,\"prompt\":\"The iOS app doesn't do PIP when the app gets sent to the background. The audio stays live, however.\"}"
+    },
+    {
+      "id": 61,
+      "change_id": "2a7bdb19-d7d6-4fc2-a08b-4d9d95e9d1b4",
+      "node_type": "option",
+      "title": "Render WebRTC into AVSampleBufferDisplayLayer + AVPictureInPictureController",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T13:44:28.282361-08:00",
+      "updated_at": "2026-12-19T13:44:28.282361-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":90}"
+    },
+    {
+      "id": 62,
+      "change_id": "ec0f3568-3199-43b5-9a34-c6534c42fa0b",
+      "node_type": "option",
+      "title": "Switch WebRTC to HLS on background",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T13:44:28.297846-08:00",
+      "updated_at": "2026-12-19T13:44:28.297846-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":30}"
+    },
+    {
+      "id": 63,
+      "change_id": "18c86dfd-ae7f-48ad-8670-8606bd334b7d",
+      "node_type": "decision",
+      "title": "Sample buffer layer for WebRTC PiP: no gap or latency change on backgrounding",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T13:44:28.312973-08:00",
+      "updated_at": "2026-12-19T13:44:28.312973-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":90}"
+    },
+    {
+      "id": 64,
+      "change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "node_type": "action",
+      "title": "Implement LiveVideoView/LivePictureInPicture, wire into WebRTCPlayback",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T13:44:28.328793-08:00",
+      "updated_at": "2026-12-19T13:44:28.328793-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":85}"
     }
   ],
   "edges": [
@@ -1277,6 +1343,72 @@
       "weight": 1.0,
       "rationale": "result",
       "created_at": "2026-12-12T12:58:16.087180-08:00"
+    },
+    {
+      "id": 59,
+      "from_node_id": 58,
+      "to_node_id": 59,
+      "from_change_id": "2a0e4a97-6df1-4fc7-9415-399e4ebbbc3b",
+      "to_change_id": "83cfe7c7-8341-44a6-8c7b-1b18da209b43",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "shipped",
+      "created_at": "2026-12-12T20:22:39.801356-08:00"
+    },
+    {
+      "id": 60,
+      "from_node_id": 60,
+      "to_node_id": 61,
+      "from_change_id": "b00423cf-fbf4-4289-a610-0063e575cf39",
+      "to_change_id": "2a7bdb19-d7d6-4fc2-a08b-4d9d95e9d1b4",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-19T13:44:49.922583-08:00"
+    },
+    {
+      "id": 61,
+      "from_node_id": 60,
+      "to_node_id": 62,
+      "from_change_id": "b00423cf-fbf4-4289-a610-0063e575cf39",
+      "to_change_id": "ec0f3568-3199-43b5-9a34-c6534c42fa0b",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-19T13:44:49.930839-08:00"
+    },
+    {
+      "id": 62,
+      "from_node_id": 61,
+      "to_node_id": 63,
+      "from_change_id": "2a7bdb19-d7d6-4fc2-a08b-4d9d95e9d1b4",
+      "to_change_id": "18c86dfd-ae7f-48ad-8670-8606bd334b7d",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen",
+      "created_at": "2026-12-19T13:44:49.936959-08:00"
+    },
+    {
+      "id": 63,
+      "from_node_id": 62,
+      "to_node_id": 63,
+      "from_change_id": "ec0f3568-3199-43b5-9a34-c6534c42fa0b",
+      "to_change_id": "18c86dfd-ae7f-48ad-8670-8606bd334b7d",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: several-second gap",
+      "created_at": "2026-12-19T13:44:49.944143-08:00"
+    },
+    {
+      "id": 64,
+      "from_node_id": 63,
+      "to_node_id": 64,
+      "from_change_id": "18c86dfd-ae7f-48ad-8670-8606bd334b7d",
+      "to_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implements",
+      "created_at": "2026-12-19T13:44:49.951047-08:00"
     }
   ]
 }

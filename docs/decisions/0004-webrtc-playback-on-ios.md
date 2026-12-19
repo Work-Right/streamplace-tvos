@@ -30,8 +30,7 @@ Options considered:
   (`place.stream.playback.whep`) and the SDP edits upstream makes (strip AV1,
   force Opus stereo).
 - Playback is WebRTC unless one of these holds, in which case it's HLS:
-  - the viewer turned off "Low Latency" (HLS is also what supports Picture in
-    Picture);
+  - the viewer turned off "Low Latency";
   - the latest `place.stream.segment` has B-frames, which WebRTC can't carry
     (upstream forces HLS here too);
   - WebRTC failed twice for reasons other than "not live".
@@ -47,8 +46,9 @@ Options considered:
 ## Consequences
 
 - The iOS app download grows by the WebRTC framework (tens of MB).
-- PiP works only in HLS mode. PiP for WebRTC would need an
-  `AVSampleBufferDisplayLayer` renderer.
+- PiP works in both modes. iOS can't put WebRTC's Metal view in a PiP window, so
+  WebRTC frames are drawn through an `AVSampleBufferDisplayLayer`
+  (`LiveVideoView.swift`, added 2026-12-19; before that only HLS had PiP).
 - The TV app stays on HLS. If low latency on tvOS is wanted later,
   `livekit/webrtc-xcframework` is the build that supports tvOS.
 - Version bumps are deliberate (`exactVersion` in `project.yml`).

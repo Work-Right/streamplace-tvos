@@ -23,7 +23,7 @@ your atproto account, and works as a remote.
 |---|---|
 | `Packages/StreamplaceKit` | Shared Swift package: node API client, chat models/reducer/socket, composer (facets), OAuth (PAR + PKCE + DPoP via the node), authenticated client, companion protocol (server + client). Unit tested. |
 | `Apps/TV` | tvOS app (SwiftUI): browse grid, player with chat overlay, pairing, settings. |
-| `Apps/Companion` | iOS/iPadOS viewer & companion (SwiftUI): live streams (WebRTC WHEP + HLS/PiP fallback), VODs, search, follows, chat & moderation, OAuth sign-in, TV pairing and remote. |
+| `Apps/Companion` | iOS/iPadOS viewer & companion (SwiftUI): live streams (WebRTC WHEP + HLS fallback, PiP), VODs, search, follows, chat & moderation, OAuth sign-in, TV pairing and remote. |
 | `Apps/Shared` | Brand, logo, chat row, playback controller, and node settings used by both apps. |
 | `Config/` | `Base.xcconfig` and `Local.xcconfig.example` for signing & bundle ID prefix. |
 | `project.yml` | xcodegen spec. The `.xcodeproj` is generated and not committed. |

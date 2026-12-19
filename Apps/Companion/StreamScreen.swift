@@ -28,7 +28,7 @@ struct StreamScreen: View {
     @State private var room: ChatRoom?
     @State private var playback = PlaybackController()
     @State private var webrtc = WebRTCPlayback()
-    /// WebRTC (about a second behind live) vs HLS (several seconds, but PiP).
+    /// WebRTC (about a second behind live) vs HLS (several seconds).
     @AppStorage("place.stream.lowLatency") private var lowLatency = true
     /// Set when the viewer wants local video even though the TV is playing this stream.
     @State private var watchHereToo = false
@@ -231,7 +231,7 @@ struct StreamScreen: View {
             Menu {
                 Toggle(isOn: $lowLatency) {
                     Label("Low Latency", systemImage: "bolt")
-                    Text(lowLatency ? "WebRTC, about a second behind" : "HLS, supports Picture in Picture")
+                    Text(lowLatency ? "WebRTC, about a second behind" : "HLS, several seconds behind")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle").accessibilityLabel("Playback options")
