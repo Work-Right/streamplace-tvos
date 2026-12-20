@@ -21,10 +21,29 @@ final class TVAppModel {
     private(set) var loadState: LoadState = .idle
     private(set) var lastRefreshed: Date?
 
-    /// The streamer being watched, if any. Setting it presents the player.
-    var playing: ProfileRef?
-    var chatOverlayVisible = true
-    private(set) var chatRoom: ChatRoom?
+    enum Mode {
+        case idle
+        case single(StreamSession)
+        case multiview
+    }
+
+    private(set) var mode = Mode.idle
+    /// The streams in the multiview. Kept while nothing plays, until it's
+    /// cleared, the server changes or the app quits.
+    private(set) var lineup = MultiviewState(limit: TVModel.tileLimit, layout: TVAppModel.savedLayout())
+    /// The running players, by tile. Empty unless a multiview is showing.
+    private(set) var sessions: [TileID: StreamSession] = [:]
+    /// Chat beside a single stream.
+    private(set) var chatOverlayVisible = true
+    /// Chat beside a multiview, kept apart so one never changes the other.
+    private(set) var multiviewChatVisible = false
+    private var suspended = false
+    /// Whose teleport left a multiview with the one stream now playing.
+    private var teleportedFrom: String?
+
+    var isWatching: Bool { if case .idle = mode { false } else { true } }
+    var isMultiview: Bool { if case .multiview = mode { true } else { false } }
+    private var single: StreamSession? { if case .single(let s) = mode { s } else { nil } }
 
     let companion: CompanionServer
     private var refreshTask: Task<Void, Never>?
@@ -42,13 +61,20 @@ final class TVAppModel {
     func start() {
         companion.start()
         startAutoRefresh()
+        if suspended {
+            suspended = false
+            for s in sessions.values { s.resume() }
+            single?.resume() // a teleport can leave one stream while in the background
+        }
         #if DEBUG
         // Launch arguments for driving the simulator without a remote:
         //   -SPAutoplay <did-or-handle>   start watching immediately
-        if let target = UserDefaults.standard.string(forKey: "SPAutoplay"), playing == nil {
+        if let target = UserDefaults.standard.string(forKey: "SPAutoplay"), !isWatching {
             UserDefaults.standard.removeObject(forKey: "SPAutoplay")
             play(ProfileRef(did: target, handle: target))
+            single?.room.simulateTeleportIfRequested()
         }
+        startDebugMultiview()
         #endif
     }
 
@@ -57,7 +83,35 @@ final class TVAppModel {
         refreshTask = nil
         // Sockets don't survive suspension on tvOS; close cleanly and reopen on resume.
         companion.stop()
+        // Several video layers can't play in the background; they reload live on resume.
+        if isMultiview {
+            suspended = true
+            for s in sessions.values { s.suspend() }
+        }
     }
+
+    #if DEBUG
+    /// `-SPMultiview <did,did,…>` opens a multiview, optionally with
+    /// `-SPMultiviewLayout grid|stripBelow|stripAbove`, `-SPMultiviewFull <n>`,
+    /// `-SPMultiviewChat YES` and `-SPFakeTeleportTile <n>` (tiles count from 1).
+    private func startDebugMultiview() {
+        let defaults = UserDefaults.standard
+        guard !isWatching, !didStartDebugMultiview, let list = defaults.string(forKey: "SPMultiview") else { return }
+        didStartDebugMultiview = true
+        for did in list.split(separator: ",").map(String.init) { lineup.add(ProfileRef(did: did, handle: did)) }
+        if let layout = defaults.string(forKey: "SPMultiviewLayout").flatMap(MultiviewLayout.init) { lineup.setLayout(layout) }
+        multiviewChatVisible = defaults.bool(forKey: "SPMultiviewChat")
+        func tile(_ key: String) -> TileID? {
+            let n = defaults.integer(forKey: key)
+            return lineup.tiles.indices.contains(n - 1) ? lineup.tiles[n - 1].id : nil
+        }
+        if let id = tile("SPMultiviewFull") { lineup.enterFullScreen(id) }
+        watchMultiview()
+        if let id = tile("SPFakeTeleportTile") { sessions[id]?.room.simulateTeleportIfRequested() }
+    }
+
+    private var didStartDebugMultiview = false
+    #endif
 
     private func startAutoRefresh() {
         refreshTask?.cancel()
@@ -91,6 +145,7 @@ final class TVAppModel {
     func setNode(_ url: URL) {
         guard url != nodeURL else { return }
         stopPlayback()
+        lineup.clear() // those streams live on the old server
         NodeSettings.current = url
         nodeURL = url
         api = StreamplaceAPI(nodeURL: url)
@@ -103,41 +158,220 @@ final class TVAppModel {
 
     // MARK: Playback
 
+    /// Plays one stream on its own. A saved lineup stays as it is.
     func play(_ streamer: ProfileRef) {
-        if playing?.did != streamer.did {
-            chatRoom?.stop()
-            let room = ChatRoom(streamer: streamer.did, api: api)
-            room.start()
-            #if DEBUG
-            room.simulateTeleportIfRequested()
-            #endif
-            chatRoom = room
-        }
-        playing = streamer
+        if let current = single, current.did == streamer.did { return }
+        // If it's one of the tiles, carry on with the same player.
+        let existing = sessions.values.first { $0.did == streamer.did }
+        let session = existing ?? makeSession(for: streamer)
+        stopSessions(except: session)
+        lineup.exitFullScreen()
+        session.start()
+        session.playback.isMuted = false
+        teleportedFrom = nil
+        mode = .single(session)
         publishNowPlaying()
     }
 
+    /// Stops everything and returns to Browse. The lineup is kept.
     func stopPlayback() {
-        chatRoom?.stop()
-        chatRoom = nil
-        playing = nil
+        stopSessions(except: nil)
+        lineup.exitFullScreen()
+        teleportedFrom = nil
+        mode = .idle
         publishNowPlaying()
     }
 
     func setChatOverlay(_ visible: Bool) {
-        chatOverlayVisible = visible
+        if isMultiview { multiviewChatVisible = visible } else { chatOverlayVisible = visible }
         publishNowPlaying()
     }
 
-    func title(for streamer: ProfileRef) -> String {
-        chatRoom?.state.livestream?.record.title?.nilIfBlank
-            ?? streams.first { $0.author.did == streamer.did }?.title
-            ?? "@\(streamer.handle)"
+    func title(for streamer: ProfileRef) -> String? {
+        streams.first { $0.author.did == streamer.did }?.title
     }
 
+    private func makeSession(for streamer: ProfileRef) -> StreamSession {
+        let session = StreamSession(streamer: streamer, listedTitle: title(for: streamer), api: api)
+        session.onChange = { [weak self] in self?.publishNowPlaying() }
+        return session
+    }
+
+    private func stopSessions(except kept: StreamSession?) {
+        for s in sessions.values where s !== kept { s.stop() }
+        if let single, single !== kept { single.stop() }
+        sessions = [:]
+    }
+
+    // MARK: Multiview
+
+    /// Adds a stream to the lineup from Browse, without starting anything.
+    func addToLineup(_ streamer: ProfileRef) { lineup.add(streamer) }
+
+    func removeFromLineup(_ id: TileID) { lineup.remove(id) }
+
+    func clearLineup() { lineup.clear() }
+
+    func watchMultiview() {
+        guard lineup.tiles.count > 1 else { return }
+        // A multiview that was left muted shouldn't come back silent.
+        if lineup.audible == nil, let id = lineup.lastHeard ?? lineup.big { lineup.hear(id) }
+        showLineup()
+    }
+
+    /// Whether the stream playing on its own, plus `other`, fits in the lineup.
+    func canJoinLineup(with other: ProfileRef? = nil) -> Bool {
+        guard let playing = playingRef else { return false }
+        return lineup.canAdd([playing] + (other.map { [$0] } ?? []))
+    }
+
+    /// Whether the lineup could take the playing stream and one more.
+    private var hasRoomForAnother: Bool {
+        guard let playing = playingRef else { return true }
+        return lineup.tiles.count + (lineup.tile(streamer: playing.did) == nil ? 1 : 0) < lineup.limit
+    }
+
+    /// Whether the lineup would have something to show beside the playing stream.
+    var lineupHasOthers: Bool {
+        guard let playing = playingRef else { return false }
+        return lineup.tiles.contains { $0.streamer.did != playing.did }
+    }
+
+    /// Moves the stream playing on its own into the multiview, with `other` if
+    /// given. You keep hearing it.
+    func addPlayingToMultiview(with other: ProfileRef? = nil) {
+        guard let playing = playingRef, canJoinLineup(with: other), let id = lineup.add(playing) else { return }
+        if let other { lineup.add(other) }
+        guard lineup.tiles.count > 1 else { return lineup.clear() }
+        lineup.hear(id)
+        showLineup()
+    }
+
+    /// The stream playing on its own, identified by DID. Nil until a stream
+    /// opened by handle (from a link) has resolved.
+    private var playingRef: ProfileRef? {
+        guard let single, single.did.hasPrefix("did:") else { return nil }
+        return ProfileRef(did: single.did, handle: single.room.state.streamer?.handle ?? single.streamer.handle)
+    }
+
+    /// Applies a command from the remote or a phone.
+    func apply(_ command: MultiviewCommand) {
+        if case .add(let streamer) = command { return add(streamer) }
+        guard isMultiview else { return }
+        switch command {
+        case .add: break
+        case .remove(let id): lineup.remove(id)
+        case .hear(let id): lineup.hear(id)
+        case .mute: lineup.mute()
+        case .makeBig(let id): lineup.makeBig(id)
+        case .setLayout(let layout): lineup.setLayout(layout)
+        case .fullScreen(let id): lineup.enterFullScreen(id)
+        case .exitFullScreen: lineup.exitFullScreen()
+        case .setChat(let visible): multiviewChatVisible = visible
+        }
+        saveLayout()
+        showLineup()
+    }
+
+    /// The remote's click on a tile: hear it, or mute it.
+    func click(_ id: TileID) {
+        lineup.click(id)
+        showLineup()
+    }
+
+    func togglePlayPause() {
+        lineup.togglePlayPause()
+        showLineup()
+    }
+
+    /// A tile's streamer sent everyone to another stream.
+    func teleport(_ id: TileID, to target: ProfileRef) {
+        guard isMultiview else { return }
+        teleportedFrom = lineup.tile(id)?.streamer.did
+        lineup.teleport(id, to: target)
+        showLineup()
+    }
+
+    /// "Add to TV": the stream ends up showing, beside whatever was playing or saved.
+    private func add(_ streamer: ProfileRef) {
+        guard streamer.did.hasPrefix("did:") else { return }
+        switch mode {
+        case .multiview:
+            lineup.add(streamer)
+            showLineup()
+        case .single:
+            guard streamer.did != playingRef?.did else { return }
+            addPlayingToMultiview(with: streamer)
+        case .idle:
+            if lineup.tiles.isEmpty { return play(streamer) }
+            // With no room, still open it: the phone asked for something to play,
+            // and from there it can see what to take out.
+            lineup.add(streamer)
+            if lineup.tiles.count > 1 { watchMultiview() } else { play(streamer) }
+        }
+    }
+
+    /// Makes the players match the lineup: starts new tiles, stops ones that
+    /// left, and lets only the audible one be heard.
+    private func showLineup() {
+        guard lineup.tiles.count > 1 else {
+            // One stream left: it becomes the normal player, uninterrupted.
+            let last = lineup.tiles.first
+            let session = last.flatMap { sessions[$0.id] }
+            lineup.clear()
+            stopSessions(except: session)
+            if let session {
+                session.playback.isMuted = false // the normal player has no unmute button
+                mode = .single(session)
+            } else {
+                mode = .idle
+            }
+            return publishNowPlaying()
+        }
+        var pool = Array(sessions.values)
+        if let single { pool.append(single) }
+        var next: [TileID: StreamSession] = [:]
+        for tile in lineup.tiles {
+            next[tile.id] = pool.first { $0.did == tile.streamer.did } ?? makeSession(for: tile.streamer)
+        }
+        for old in pool where !next.values.contains(where: { $0 === old }) { old.stop() }
+        sessions = next
+        for (id, session) in next {
+            session.playback.isMuted = id != lineup.audible
+            session.start()
+            if suspended { session.suspend() } // a teleport in the background: load on return
+        }
+        teleportedFrom = nil
+        mode = .multiview
+        publishNowPlaying()
+    }
+
+    private static let layoutKey = "place.stream.multiviewLayout"
+
+    private static func savedLayout() -> MultiviewLayout {
+        UserDefaults.standard.string(forKey: layoutKey).flatMap(MultiviewLayout.init) ?? .grid
+    }
+
+    private func saveLayout() { UserDefaults.standard.set(lineup.layout.rawValue, forKey: Self.layoutKey) }
+
+    // MARK: Companion
+
     func publishNowPlaying() {
-        guard let p = playing else { return companion.publish(nil) }
-        companion.publish(.init(streamer: p, title: title(for: p), nodeURL: nodeURL, chatOverlayVisible: chatOverlayVisible))
+        switch mode {
+        case .idle:
+            companion.publish(nil)
+        case .single(let session):
+            companion.publish(.init(streamer: session.streamer, title: session.title, nodeURL: nodeURL,
+                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom))
+        case .multiview:
+            let snapshot = MultiviewSnapshot(state: lineup, chatVisible: multiviewChatVisible) { tile in
+                let session = sessions[tile.id]
+                return (session?.title ?? "@\(tile.streamer.handle)", session?.status ?? .loading)
+            }
+            guard let current = snapshot.current else { return companion.publish(nil) }
+            companion.publish(.init(streamer: current.streamer, title: current.title, nodeURL: nodeURL,
+                                    chatOverlayVisible: multiviewChatVisible, multiview: snapshot))
+        }
     }
 
     private func handle(_ command: CompanionServer.Command) {
@@ -145,6 +379,7 @@ final class TVAppModel {
         case .play(let streamer): play(streamer)
         case .stop: stopPlayback()
         case .setChatOverlay(let visible): setChatOverlay(visible)
+        case .multiview(let command): apply(command)
         }
     }
 
@@ -193,5 +428,28 @@ extension String {
     var nilIfBlank: String? {
         let t = trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t
+    }
+}
+
+/// What this Apple TV's hardware can manage.
+enum TVModel {
+    static var identifier: String {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? "simulator"
+        #else
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        #endif
+    }
+
+    /// How many streams to play at once. Streamplace sends one full-size
+    /// quality per stream, so this is four 1080p60 decodes at worst. Measured
+    /// with `-SPMultiviewBench`; see docs/DEVELOPMENT.md.
+    static var tileLimit: Int { tileLimit(for: identifier) }
+
+    static func tileLimit(for identifier: String) -> Int {
+        // Apple TV HD and the first 4K haven't been measured, and are the slowest.
+        identifier.hasPrefix("AppleTV5,") || identifier.hasPrefix("AppleTV6,") ? 2 : MultiviewState.maxTiles
     }
 }

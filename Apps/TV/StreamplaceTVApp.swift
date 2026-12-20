@@ -14,7 +14,7 @@ struct StreamplaceTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(model)
                 .preferredColorScheme(.dark)
                 .tint(Brand.accent)
@@ -27,30 +27,54 @@ struct StreamplaceTVApp: App {
             }
         }
     }
+
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG
+        if let streamers = MultiviewBench.requested {
+            MultiviewBench(api: model.api, streamers: streamers)
+        } else {
+            RootView()
+        }
+        #else
+        RootView()
+        #endif
+    }
 }
 
 struct RootView: View {
     @Environment(TVAppModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
         NavigationStack {
             BrowseView()
         }
-        .fullScreenCover(item: $model.playing, onDismiss: {
-            // Dismissed with the Menu/Back button (the binding is now nil), rather than
-            // a remote stop (already cleaned up) or a channel switch (`playing` is the
-            // new streamer, so the cover dismisses and re-presents; keep playing).
-            if model.playing == nil, model.chatRoom != nil { model.stopPlayback() }
-        }) { streamer in
-            PlayerScreen(streamer: streamer)
-                .environment(model)
+        // One cover for everything that plays: switching stream, or between one
+        // stream and several, happens inside it without interrupting playback.
+        .fullScreenCover(isPresented: Binding(get: { model.isWatching }, set: { if !$0 { model.stopPlayback() } })) {
+            WatchScreen().environment(model)
         }
         .onOpenURL { url in
             // streamplace-tv://watch/<did-or-handle> (Top Shelf / deep links)
             guard url.host == "watch", let id = url.pathComponents.dropFirst().first else { return }
             let handle = model.streams.first { $0.author.did == id || $0.author.handle == id }?.author.handle ?? id
             model.play(ProfileRef(did: id, handle: handle))
+        }
+    }
+}
+
+/// Whatever is playing: one stream, or several.
+struct WatchScreen: View {
+    @Environment(TVAppModel.self) private var model
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            switch model.mode {
+            case .single(let session): PlayerScreen(session: session)
+            case .multiview: MultiviewScreen()
+            case .idle: EmptyView()
+            }
         }
     }
 }

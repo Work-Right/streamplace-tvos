@@ -104,6 +104,34 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SP_DEFAULT_NODE_URL: https://stream.place
 
+  # Drives the TV app with a simulated Siri Remote. Needs no network.
+  StreamplaceTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources:
+      - path: Apps/TVUITests
+    dependencies:
+      - target: StreamplaceTV
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(SP_BUNDLE_PREFIX).tv.uitests
+        TARGETED_DEVICE_FAMILY: "3"
+
+  # Drives a paired TV's multiview from the phone app. Skips without one.
+  StreamplaceCompanionUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/CompanionUITests
+    dependencies:
+      - target: StreamplaceCompanion
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(SP_BUNDLE_PREFIX).companion.uitests
+        TARGETED_DEVICE_FAMILY: "1,2"
+
 schemes:
   StreamplaceTV:
     build:
@@ -111,9 +139,15 @@ schemes:
         StreamplaceTV: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [StreamplaceTVUITests]
   StreamplaceCompanion:
     build:
       targets:
         StreamplaceCompanion: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [StreamplaceCompanionUITests]

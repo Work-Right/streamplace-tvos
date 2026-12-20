@@ -21,6 +21,9 @@ struct StreamScreen: View {
     /// Set when a teleport fired while the TV played the source and this phone was
     /// chat-only: stay chat-only until the TV switches too, rather than start video.
     @State private var awaitingTVTeleport = false
+    /// Whether the TV was showing this stream when last heard from, before any
+    /// teleport it may have followed ahead of us.
+    @State private var wasOnTV = false
     private var current: ProfileRef { teleportedTo ?? streamer }
     private var nodeURL: URL { teleportNode ?? model.nodeURL(for: current) }
     @Environment(CompanionModel.self) private var model
@@ -96,9 +99,14 @@ struct StreamScreen: View {
             // The message being answered is in the chat we're leaving.
             draft.replyTo = nil
         }
-        .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
-            if did == current.did { awaitingTVTeleport = false }
+        .onChange(of: model.companion.nowPlaying) { _, playing in
+            if playing?.shows(current.did) == true { awaitingTVTeleport = false }
+            noteTVStream()
         }
+        .onChange(of: current.did, initial: true) { _, _ in noteTVStream() }
+        // If this stream joins or leaves a multiview on the TV, the words come along.
+        .onAppear { if isOnTV, draft.text.isEmpty { draft = model.tvChats.draft(for: current.did) } }
+        .onChange(of: draft) { _, new in if isOnTV { model.tvChats.remember(new, for: current.did) } }
         // If the TV never follows (it was switched away, or disconnected), stop waiting.
         .task(id: awaitingTVTeleport) {
             guard awaitingTVTeleport else { return }
@@ -132,6 +140,14 @@ struct StreamScreen: View {
         }
         .onChange(of: room?.state.livestream?.record.title) { _, _ in
             playback.updateMetadata(title: title, subtitle: displayName)
+        }
+    }
+
+    private func noteTVStream() {
+        if model.companion.nowPlaying?.shows(current.did) == true {
+            wasOnTV = true
+        } else if !teleportTargetOnTV {
+            wasOnTV = false
         }
     }
 
@@ -191,9 +207,13 @@ struct StreamScreen: View {
     // MARK: Pieces
 
     private var isOnTV: Bool {
-        guard let tv = model.companion.nowPlaying?.streamer.did else { return false }
-        // The TV may follow a teleport a moment before this screen does.
-        return tv == current.did || tv == room?.state.activeTeleport?.target
+        guard let tv = model.companion.nowPlaying else { return false }
+        // The TV may follow a teleport a moment before this screen does. But if it
+        // wasn't showing this stream, having the target on too means nothing yet.
+        return tv.shows(current.did) || (wasOnTV && teleportTargetOnTV)
+    }
+    private var teleportTargetOnTV: Bool {
+        room?.state.activeTeleport.map { model.companion.nowPlaying?.shows($0.target) == true } ?? false
     }
     private var showsLocalVideo: Bool { !(isOnTV || awaitingTVTeleport) || watchHereToo }
     /// The TV has the video and the viewer collapsed its box: chat fills the screen.
@@ -297,7 +317,10 @@ struct StreamScreen: View {
                         Image(systemName: "appletv.fill").accessibilityLabel("TV controls")
                     }
                 } else {
-                    Button { model.playOnTV(current) } label: {
+                    Menu {
+                        Button("Play on TV", systemImage: "appletv") { model.playOnTV(current) }
+                        AddToTVButton(streamer: current)
+                    } label: {
                         Image(systemName: "appletv").accessibilityLabel("Play on TV")
                     }
                 }

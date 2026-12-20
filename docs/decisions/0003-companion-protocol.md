@@ -1,6 +1,6 @@
 # 0003 — Local companion protocol: Bonjour + framed TCP + HMAC pairing
 
-**Status:** Accepted
+**Status:** Accepted. Extended by [0005](0005-multiview.md).
 
 **Date:** 2026-12-10
 

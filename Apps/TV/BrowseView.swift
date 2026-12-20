@@ -35,6 +35,7 @@ struct BrowseView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            lineupButton
             Button {
                 showPairing = true
             } label: {
@@ -45,6 +46,42 @@ struct BrowseView: View {
             } label: {
                 Label("Settings", systemImage: "gearshape")
             }
+        }
+    }
+
+    /// Opens the saved multiview. Hold it to take streams out.
+    @ViewBuilder
+    private var lineupButton: some View {
+        let tiles = model.lineup.tiles
+        if tiles.count > 1 {
+            Button { model.watchMultiview() } label: {
+                Label("Watch Multiview (\(tiles.count))", systemImage: "rectangle.grid.2x2.fill")
+            }
+            .contextMenu { lineupMenu }
+        } else if tiles.count == 1 {
+            Menu { lineupMenu } label: {
+                Label("1 stream in multiview", systemImage: "rectangle.grid.2x2")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var lineupMenu: some View {
+        ForEach(model.lineup.tiles) { tile in
+            Button("Remove @\(tile.streamer.handle)", systemImage: "minus.circle") { model.removeFromLineup(tile.id) }
+        }
+        Button("Clear Multiview", systemImage: "trash", role: .destructive) { model.clearLineup() }
+    }
+
+    /// The hold menu on a stream's card.
+    @ViewBuilder
+    private func multiviewMenu(for stream: LivestreamView) -> some View {
+        if let tile = model.lineup.tile(streamer: stream.author.did) {
+            Button("Remove from Multiview", systemImage: "minus.circle") { model.removeFromLineup(tile.id) }
+        } else if model.lineup.isFull {
+            Button("Multiview Is Full (\(model.lineup.limit))", systemImage: "rectangle.grid.2x2") {}.disabled(true)
+        } else {
+            Button("Add to Multiview", systemImage: "plus.rectangle.on.rectangle") { model.addToLineup(stream.author) }
         }
     }
 
@@ -90,6 +127,8 @@ struct BrowseView: View {
             if let featured = model.streams.first {
                 FeaturedStreamCard(stream: featured, avatar: model.avatars[featured.author.did], api: model.api) {
                     model.play(featured.author)
+                } menu: {
+                    multiviewMenu(for: featured)
                 }
             }
             if model.streams.count > 1 {
@@ -99,6 +138,8 @@ struct BrowseView: View {
                         ForEach(model.streams.dropFirst()) { stream in
                             StreamCard(stream: stream, avatar: model.avatars[stream.author.did], api: model.api) {
                                 model.play(stream.author)
+                            } menu: {
+                                multiviewMenu(for: stream)
                             }
                         }
                     }
@@ -136,11 +177,12 @@ struct StreamThumbnail: View {
     }
 }
 
-struct StreamCard: View {
+struct StreamCard<MenuItems: View>: View {
     let stream: LivestreamView
     let avatar: Author?
     let api: StreamplaceAPI
     let action: () -> Void
+    @ViewBuilder let menu: () -> MenuItems
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -154,6 +196,7 @@ struct StreamCard: View {
             StreamThumbnail(stream: stream, api: api)
         }
         .buttonStyle(.card)
+        .contextMenu { menu() }
         .accessibilityLabel("\(stream.title), \(avatar?.name ?? stream.author.handle), \(stream.viewers) watching")
     }
 
@@ -174,11 +217,12 @@ struct StreamCard: View {
     }
 }
 
-struct FeaturedStreamCard: View {
+struct FeaturedStreamCard<MenuItems: View>: View {
     let stream: LivestreamView
     let avatar: Author?
     let api: StreamplaceAPI
     let action: () -> Void
+    @ViewBuilder let menu: () -> MenuItems
 
     var body: some View {
         HStack(alignment: .center, spacing: 56) {
@@ -187,6 +231,7 @@ struct FeaturedStreamCard: View {
                     .frame(width: 1040)
             }
             .buttonStyle(.card)
+            .contextMenu { menu() }
             .accessibilityLabel("Featured: \(stream.title), \(avatar?.name ?? stream.author.handle)")
 
             VStack(alignment: .leading, spacing: 20) {

@@ -49,6 +49,7 @@ public final class CompanionServer {
         case play(ProfileRef)
         case stop
         case setChatOverlay(Bool)
+        case multiview(MultiviewCommand)
     }
 
     public private(set) var pairingCode: String = CompanionProtocol.makePairingCode()
@@ -326,6 +327,9 @@ public final class CompanionServer {
         case .setChatOverlay(let visible):
             guard isAuthed else { return conn.sendThenClose(.rejected(reason: .notPaired)) }
             onCommand?(.setChatOverlay(visible))
+        case .multiview(let command):
+            guard isAuthed else { return conn.sendThenClose(.rejected(reason: .notPaired)) }
+            onCommand?(.multiview(command))
         case .challenge, .welcome, .rejected, .nowPlaying, .pong:
             break // only the TV sends these
         }

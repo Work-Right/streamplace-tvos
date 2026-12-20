@@ -9,8 +9,8 @@ your atproto account, and works as a remote.
 ┌──────────── Apple TV ────────────┐        ┌────────── iPhone / iPad ──────────┐
 │ Browse live streams (grid)       │ Bonjour│ Find + pair with the TV (6 digits)│
 │ AVPlayer HLS + Siri Remote       │◀──────▶│ Chat follows what the TV plays    │
-│ Read-only chat overlay           │  TCP   │ Send / reply / delete (OAuth)     │
-│ Pairing screen, settings         │        │ Play on TV · overlay · stop       │
+│ Multiview: up to 4 at once       │  TCP   │ Send / reply / delete (OAuth)     │
+│ Read-only chat, pairing          │        │ Remote, multiview map, 4 chats    │
 └──────────────┬───────────────────┘        └──────────────┬────────────────────┘
                │  XRPC · HLS · chat WebSocket              │ XRPC · WebSocket · OAuth (DPoP)
                └──────────────▶  Streamplace node  ◀───────┘
@@ -31,7 +31,7 @@ your atproto account, and works as a remote.
 | `scripts/` | `sim.sh` (build and run in simulators or on devices), `make-icons.py` (icon assets), `install-hooks.sh`. |
 | `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, and local node workflows. |
 | `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
-| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS. |
+| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS, [0005](docs/decisions/0005-multiview.md) multiview. |
 
 ## Requirements
 
@@ -79,10 +79,26 @@ uses one of the account's yearly device slots). Choose devices with `TV_DEVICE` 
 `PHONE_DEVICE`. Both apps ask for local-network permission the first time
 they pair.
 
+## Multiview
+
+Watch up to four streams at once on the TV (two on Apple TV HD and the first
+Apple TV 4K).
+
+- **Start one:** hold a stream in Browse and choose **Add to Multiview**, or use
+  the button in the player's controls. From the phone, choose **Add to TV**.
+- **Sound:** click a stream to hear it; click again to mute. Moving the
+  highlight never changes the sound. Play/Pause mutes and unmutes.
+- **Arrange:** hold a stream for Full Screen, Make Big, layout, chat and Remove.
+  Layouts are all the same size, or one big with the others below or above.
+- **Back** leaves full screen first, then the multiview. Browse keeps it under
+  **Watch Multiview**.
+- **Phone:** the Apple TV tab shows the TV's screen in miniature. Tap a stream
+  to hear it, hold it for more, and switch between the streams' chats below.
+
 ## Test
 
 ```sh
-cd Packages/StreamplaceKit && swift test          # 64 offline tests (plus 1 live test gated by SP_LIVE_TESTS=1)
+cd Packages/StreamplaceKit && swift test          # offline tests (plus 1 live test gated by SP_LIVE_TESTS=1)
 SP_LIVE_TESTS=1 swift test --filter liveParAgainstStreamPlace   # hits stream.place (PAR request only)
 ```
 
@@ -146,10 +162,13 @@ For a full local atproto stack (PDS + PLC + test account), upstream has
 
 | App | Argument | Effect |
 |---|---|---|
+| TV | `-SPMultiview <did,did,…>` | Open a multiview. Optional: `-SPMultiviewLayout grid\|stripBelow\|stripAbove`, `-SPMultiviewFull <n>`, `-SPMultiviewChat YES` (tiles count from 1) |
+| TV | `-SPFakeTeleportTile <n>` | With `-SPMultiview` and `-SPFakeTeleport`: which tile gets the pretend teleport |
+| TV | `-SPMultiviewBench <did,did,…>` | Stress test: play these at once and print frame rate, stalls and dropped frames |
 | TV | `-SPAutoplay <did-or-handle>` | Start playing immediately |
 | TV | `-SPShowPairing YES` | Open the pairing screen |
 | both | `-place.stream.nodeURL <url>` | Override the node (what `--local` does) |
 | phone | `-SPOpenChat <did-or-handle>` | Open a chat directly |
-| phone | `-SPPairCode <code>` | Pair with the first TV discovered |
+| phone | `-SPPairCode <code>` | Pair with the first TV discovered; add `-SPPairTV <name>` to choose which |
 | phone | `-SPPlayOnTV <did>` | Once connected, ask the TV to play it |
 | both | `-SPFakeTeleport <did>` | Pretend the stream being opened starts a 20 s teleport to that DID |

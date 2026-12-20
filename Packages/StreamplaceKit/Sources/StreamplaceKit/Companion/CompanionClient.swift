@@ -59,6 +59,9 @@ public final class CompanionClient {
     public private(set) var browseError: String?
     public private(set) var state: State = .idle
     public private(set) var nowPlaying: CompanionMessage.NowPlaying?
+    /// Whether `nowPlaying` is what the TV says. False while the link is down or
+    /// still coming up, when nil means "don't know" rather than "nothing".
+    public private(set) var nowPlayingIsCurrent = false
 
     private let deviceID: String
     private let deviceName: String
@@ -92,6 +95,12 @@ public final class CompanionClient {
     public var connectedTVName: String? {
         if case .connected(let w) = state { return w.tvName }
         return nil
+    }
+
+    /// Whether the connected TV can show several streams at once.
+    public var supportsMultiview: Bool {
+        if case .connected(let w) = state { return w.features?.contains(CompanionProtocol.multiviewFeature) == true }
+        return false
     }
 
     // MARK: Discovery
@@ -262,6 +271,7 @@ public final class CompanionClient {
         connection = nil
         handshake = nil
         nowPlaying = nil
+        nowPlayingIsCurrent = false
     }
 
     private func fail(_ message: String) {
@@ -353,8 +363,9 @@ public final class CompanionClient {
         case .nowPlaying(let np):
             guard case .connected = state else { return }
             nowPlaying = np
+            nowPlayingIsCurrent = true
 
-        case .pong, .hello, .play, .stop, .setChatOverlay, .ping:
+        case .pong, .hello, .play, .stop, .setChatOverlay, .multiview, .ping:
             break
         }
     }

@@ -66,7 +66,7 @@ struct LiveTab: View {
                 NavigationLink(value: stream.author) {
                     StreamCard(stream: stream, avatar: model.avatars[stream.author.did],
                                thumbnail: model.api.thumbnailURL(streamer: stream.author.did),
-                               isOnTV: model.companion.nowPlaying?.streamer.did == stream.author.did)
+                               isOnTV: model.companion.nowPlaying?.shows(stream.author.did) == true)
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -74,6 +74,7 @@ struct LiveTab: View {
                         Button { model.playOnTV(stream.author) } label: {
                             Label("Play on TV", systemImage: "appletv.fill")
                         }
+                        AddToTVButton(streamer: stream.author)
                     }
                     ShareLink(item: model.api.webURL(streamer: stream.author.handle))
                 }

@@ -17,6 +17,10 @@ final class PlaybackController {
     private(set) var problem: Problem?
     /// True while frames are actually playing (not buffering or paused).
     private(set) var isPlaying = false
+    var isMuted: Bool {
+        get { player.isMuted }
+        set { player.isMuted = newValue }
+    }
     private var url: URL?
     private var title = ""
     private var subtitle = ""
@@ -51,6 +55,13 @@ final class PlaybackController {
 
     func retry() {
         problem = nil
+        startItem()
+    }
+
+    /// Carries on at the live edge if something paused the player. Does nothing
+    /// while it's playing, loading, offline or ended.
+    func resumeIfPaused() {
+        guard problem == nil, player.currentItem != nil, player.timeControlStatus == .paused else { return }
         startItem()
     }
 

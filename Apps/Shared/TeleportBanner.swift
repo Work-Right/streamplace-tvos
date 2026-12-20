@@ -10,9 +10,9 @@ extension View {
     /// - Parameters:
     ///   - currentDID: the streamer being watched, so a teleport to themselves is ignored.
     func teleportWatcher(_ teleport: Teleport?, currentDID: String, api: StreamplaceAPI,
-                         alignment: Alignment = .top, go: @escaping (ProfileRef) -> Void) -> some View {
+                         alignment: Alignment = .top, compact: Bool = false, go: @escaping (ProfileRef) -> Void) -> some View {
         modifier(TeleportWatcher(teleport: teleport?.target == currentDID ? nil : teleport,
-                                 api: api, alignment: alignment, go: go))
+                                 api: api, alignment: alignment, compact: compact, go: go))
     }
 }
 
@@ -20,6 +20,7 @@ private struct TeleportWatcher: ViewModifier {
     let teleport: Teleport?
     let api: StreamplaceAPI
     let alignment: Alignment
+    let compact: Bool
     let go: (ProfileRef) -> Void
     @State private var target: Author?
     /// When this countdown was first shown, for the progress bar. Kept when the
@@ -31,7 +32,7 @@ private struct TeleportWatcher: ViewModifier {
         content
             .overlay(alignment: alignment) {
                 if let teleport {
-                    TeleportBanner(teleport: teleport, target: target?.did == teleport.target ? target : nil, shownAt: shownAt)
+                    TeleportBanner(teleport: teleport, target: target?.did == teleport.target ? target : nil, shownAt: shownAt, compact: compact)
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
@@ -89,12 +90,14 @@ struct TeleportBanner: View {
     let teleport: Teleport
     let target: Author?
     let shownAt: Date
+    /// Fits inside a multiview tile.
+    var compact = false
 
     #if os(tvOS)
-    private let avatar: CGFloat = 56
-    private let titleFont = Font.system(size: 30, weight: .heavy)
-    private let timeFont = Font.system(size: 40, weight: .black).monospacedDigit()
-    private let padding: CGFloat = 24
+    private var avatar: CGFloat { compact ? 32 : 56 }
+    private var titleFont: Font { .system(size: compact ? 20 : 30, weight: .heavy) }
+    private var timeFont: Font { .system(size: compact ? 24 : 40, weight: .black).monospacedDigit() }
+    private var padding: CGFloat { compact ? 12 : 24 }
     #else
     private let avatar: CGFloat = 34
     private let titleFont = Font.subheadline.weight(.heavy)

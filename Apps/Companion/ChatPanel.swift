@@ -1,13 +1,6 @@
 import StreamplaceKit
 import SwiftUI
 
-/// An unsent message. The stream page owns it, because switching between chat
-/// and video layouts (rotation, Chat Only) rebuilds the chat panel.
-struct ChatDraft {
-    var text = ""
-    var replyTo: ChatMessage?
-}
-
 /// The chat for one stream: messages plus a composer when signed in.
 /// The stream page hosts it under the video (or beside it on iPad).
 struct ChatPanel: View {
@@ -127,11 +120,6 @@ struct ChatPanel: View {
                         .padding(12)
                         .background(Brand.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    if room.messages.isEmpty, room.connection == .live {
-                        Text("No messages yet. Start the conversation!")
-                            .font(.footnote).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity).padding(.top, 40)
-                    }
                     ForEach(room.messages.filter { !model.blockedLocally.contains($0.author.did) }) { message in
                         if message.isSystem {
                             // A client-made notice (e.g. a teleport arrival): nothing to reply to or moderate.
@@ -223,6 +211,14 @@ struct ChatPanel: View {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: pinnedToBottom)
+            // Over the list, not in it: anchored to the bottom, the lazy stack
+            // didn't draw this when it was the only row.
+            .overlay {
+                if room.messages.isEmpty, room.connection == .live {
+                    Text("No messages yet. Start the conversation!")
+                        .font(.footnote).foregroundStyle(.secondary).padding()
+                }
+            }
             .overlay {
                 if let error = room.state.lastError {
                     Text(error).font(.caption).padding(8).background(.thinMaterial, in: Capsule()).frame(maxHeight: .infinity, alignment: .top)
@@ -330,9 +326,13 @@ struct ChatPanel: View {
         let replyTo = draft.replyTo
         guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         sending = true
+        draft.sending = text
         sendError = nil
         Task {
-            defer { sending = false }
+            defer {
+                sending = false
+                draft.sending = nil
+            }
             do {
                 try await model.send(text, replyTo: replyTo, in: room, to: streamer)
                 // The composer stays editable while sending: keep anything added since.

@@ -169,12 +169,17 @@ Both apps read `UserDefaults` overrides in `DEBUG` builds (pass them via `script
 
 | App | Argument | Effect |
 |---|---|---|
+| TV | `-SPMultiview <did,did,…>` | Open a multiview. Optional: `-SPMultiviewLayout grid\|stripBelow\|stripAbove`, `-SPMultiviewFull <n>`, `-SPMultiviewChat YES` (tiles count from 1) |
+| TV | `-SPFakeTeleportTile <n>` | With `-SPMultiview` and `-SPFakeTeleport`: which tile gets the pretend teleport |
+| TV | `-SPMultiviewBench <did,did,…>` | Stress test: play these at once and print frame rate, stalls and dropped frames |
 | TV | `-SPAutoplay <did-or-handle>` | Start playing the streamer immediately on launch |
 | TV | `-SPShowPairing YES` | Open the pairing sheet on launch |
 | Both | `-place.stream.nodeURL <url>` | Override the Streamplace server URL |
 | Companion | `-SPOpenChat <did-or-handle>` | Open a stream's page/chat directly |
 | Companion | `-SPTab tv\|account\|search` | Start on a specific tab |
 | Companion | `-SPPairCode <code>` | Pair with the first TV discovered on Bonjour |
+| Companion | `-SPPairTV <name>` | With `-SPPairCode`: only pair with the TV of this name. Use it when real TVs are on the network |
+| Companion | `-SPOpenTVChat YES` | With `-SPTab tv`: open the page for what the TV is playing |
 | Companion | `-SPPlayOnTV <did>` | Once connected, ask the TV to play that streamer |
 | Both | `-SPFakeTeleport <did>` | Pretend the first stream opened starts a 20-second teleport to that DID (with `-SPAutoplay` / `-SPOpenChat`); exercises the countdown banner and channel switch without a streamer account |
 
@@ -234,13 +239,33 @@ TV_DEVICE="Living Room Apple TV" PHONE_DEVICE="Bryan's iPhone" scripts/sim.sh --
 cd Packages/StreamplaceKit && swift test
 ```
 
-This runs **64 offline tests** across 15 suites (chat burst/reducer, facet and URL safety, OAuth/DPoP against a mocked node, WHEP SDP handling, social/VOD/moderation models, and companion pairing over real loopback sockets).
+This runs the offline tests (multiview rules, layout and messages, chat burst/reducer, facet and URL safety, OAuth/DPoP against a mocked node, WHEP SDP handling, social/VOD/moderation models, and companion pairing over real loopback sockets).
 
 To also run the opt-in live test (`liveParAgainstStreamPlace`, which sends a PAR request to `https://stream.place`):
 
 ```sh
 cd Packages/StreamplaceKit && SP_LIVE_TESTS=1 swift test --filter liveParAgainstStreamPlace
 ```
+
+#### UI tests
+
+`MultiviewRemoteTests` drives the TV app with a simulated Siri Remote and needs no network. `MultiviewLiveTests` builds a multiview from Browse with whatever is live on stream.place, and skips if too little is:
+
+```sh
+xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
+  -destination 'platform=tvOS Simulator,id=<udid>' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO test
+```
+
+`MultiviewFromPhoneTests` controls a TV from the phone app, and skips without one. First pair the two simulators, then start the TV with four live streams (`-SPMultiview <did,did,did,did>`), then run the same command with `-scheme StreamplaceCompanion` and an iOS simulator. CI compiles the apps but doesn't run the UI tests.
+
+#### Measuring multiview on an Apple TV
+
+```sh
+xcrun devicectl device process launch --device <udid> --terminate-existing --console \
+  <tv-bundle-id> -- -SPMultiviewBench <did,did,did,did>
+```
+
+It prints `BENCH` lines every 10 seconds. To pass, each stream needs at most 1 stall and under 1% dropped frames over 10 minutes, with no decoding errors or serious heat. When the streams come from your Mac, keep the Mac idle: a busy encoder looks like a stall on the TV. Set the model's limit in `TVModel.tileLimit`.
 
 ### 6.2 Building from the CLI without launching
 
@@ -272,7 +297,7 @@ Requires `rsvg-convert` (`brew install librsvg`).
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - Stage files explicitly by name (`git add path/to/file`) rather than `git add -A` or `git add .`.
 - Keep `Packages/StreamplaceKit` dependency-free and clean under Swift 6 strict concurrency (`SWIFT_STRICT_CONCURRENCY: complete`).
-- Before modifying companion pairing/auth or WebRTC playback, read [ADR 0003](decisions/0003-companion-protocol.md) and [ADR 0004](decisions/0004-webrtc-playback-on-ios.md).
+- Before modifying companion pairing/auth or WebRTC playback, read [ADR 0003](decisions/0003-companion-protocol.md) and [ADR 0004](decisions/0004-webrtc-playback-on-ios.md). For multiview, read [ADR 0005](decisions/0005-multiview.md).
 
 ---
 
@@ -293,6 +318,7 @@ infra/node.sh reset     # stops & deletes infra/data
 ```sh
 infra/push-stream.sh                    # synthetic 720p30 test pattern + 440 Hz tone
 infra/push-stream.sh path/to/video.mp4  # loops a local video file (re-encoded to H.264 + AAC)
+SP_STREAM_NAME=two infra/push-stream.sh # a second stream, with its own key and DID
 ```
 
 - Uses host `ffmpeg` when available, or falls back to `lscr.io/linuxserver/ffmpeg:latest` in Docker (force either with `FFMPEG_DOCKER=1` or `FFMPEG_DOCKER=0`).

@@ -1,5 +1,21 @@
 [
   {
+    "hash": "7e2ea86a40ec3ded92910f71f06e36d62256d1e2",
+    "short_hash": "7e2ea86",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T15:51:11-08:00",
+    "message": "fix: address code review of multiview\n\n- TV: a paused stream resumes when it becomes a tile; a teleport while the app\n  is in the background no longer leaves a black player; the highlight no longer\n  pulls back after a quick press; phones hear only about real changes.\n- Phone: unsent words survive Try Again and a teleport that leaves one stream,\n  and words already being sent don't follow you; local video keeps playing\n  through a teleport countdown; a server change on the TV is picked up; the\n  keyboard no longer switches an upright iPad to side by side.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 13
+  },
+  {
+    "hash": "a85632d277b36c597d293f06f3070fdc1a532047",
+    "short_hash": "a85632d",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T14:55:14-08:00",
+    "message": "feat(kit): add multiview rules, layout geometry and a TV hardware bench\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 7
+  },
+  {
     "hash": "5845769fb79b5903223b8b6a291b5608ce461fa5",
     "short_hash": "5845769",
     "author": "Bryan Guffey",

@@ -56,9 +56,16 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onChange(of: model.companion.nowPlaying) { _, _ in model.syncTVChats() }
+        // The TV's server can change while we're connected.
+        .onChange(of: model.companion.nowPlaying?.nodeURL) { _, url in
+            if let url { model.adoptTVNode(url) }
+        }
+        .onChange(of: model.companion.nowPlayingIsCurrent) { _, _ in model.syncTVChats() }
         .onChange(of: model.companion.state) { _, state in
-            guard case .connected(let welcome) = state else { return }
+            guard case .connected(let welcome) = state else { return model.syncTVChats() }
             model.adoptTVNode(welcome.nodeURL)
+            model.syncTVChats()
             #if DEBUG
             // -SPPlayOnTV <did>: once connected, ask the TV to play this streamer.
             if let did = UserDefaults.standard.string(forKey: "SPPlayOnTV") {
@@ -69,8 +76,10 @@ struct RootView: View {
         }
         #if DEBUG
         .onChange(of: model.companion.discovered) { _, tvs in
-            // -SPPairCode <code>: pair with the first TV found (simulator testing).
-            if let code = UserDefaults.standard.string(forKey: "SPPairCode"), let tv = tvs.first,
+            // -SPPairCode <code>: pair with the first TV found, or with the one called
+            // -SPPairTV <name>, so a real TV on the network is left alone (simulator testing).
+            let wanted = UserDefaults.standard.string(forKey: "SPPairTV")
+            if let code = UserDefaults.standard.string(forKey: "SPPairCode"), let tv = tvs.first(where: { wanted == nil || $0.name == wanted }),
                case .idle = model.companion.state {
                 UserDefaults.standard.removeObject(forKey: "SPPairCode")
                 model.companion.connect(to: tv, code: code)
@@ -84,7 +93,10 @@ struct RootView: View {
             }
             // -SPTab tv|account|search: start on another tab (screenshots).
             switch UserDefaults.standard.string(forKey: "SPTab") {
-            case "tv": tab = .tv
+            case "tv":
+                tab = .tv
+                // -SPOpenTVChat YES: go straight to the page for what the TV plays.
+                if UserDefaults.standard.bool(forKey: "SPOpenTVChat") { tvPath.append(TVFollow()) }
             case "account": tab = .account
             case "search": tab = .search
             default: break

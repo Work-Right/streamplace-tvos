@@ -6,6 +6,8 @@ import SwiftUI
 struct ChatOverlay: View {
     let room: ChatRoom
     let pairedDevices: Int
+    /// Whose chat this is, when several streams are showing.
+    var name: String?
 
     /// The TV shows the newest messages only; older ones scroll off.
     private let visibleCount = 40
@@ -25,7 +27,7 @@ struct ChatOverlay: View {
 
     private var header: some View {
         HStack {
-            Label("Chat", systemImage: "bubble.left.and.bubble.right.fill").font(.headline)
+            Label(name ?? "Chat", systemImage: "bubble.left.and.bubble.right.fill").font(.headline).lineLimit(1)
             Spacer()
             switch room.connection {
             case .live:
