@@ -39,7 +39,7 @@ For upstreaming considerations and Streamplace Apple-account setup notes, see [U
 - **ffmpeg** (`brew install ffmpeg`): Used by `infra/push-stream.sh` to push RTMP test streams (falls back to Docker if missing).
 - **librsvg** (`brew install librsvg`): Provides `rsvg-convert`, required only if regenerating app icons with `scripts/make-icons.py`.
 - **1Password CLI (`op`)**: Used by `scripts/sim.sh --device` if you provision hardware via an App Store Connect API key stored in 1Password.
-- **awscli** + **sqlite3**: Used by the pre-commit hook if you configure S3/R2 backups for `.chainlink/` and `.deciduous/` databases in `.env`.
+- **awscli** + **sqlite3**: Used by the pre-commit hook if you configure S3/R2 backups for the `.deciduous/` database in `.env`.
 
 ---
 

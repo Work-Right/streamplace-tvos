@@ -1,79 +1,105 @@
+# Template-managed replacement for the workflow `deciduous init` writes
+# (it skips files that already exist, and new-project copies the template
+# first). update-project-from-template overwrites deciduous's original.
+#
+# After a PR merges, removes the decision-graph PNG/DOT files it used for
+# review, on a branch, and opens a cleanup PR. Differences from deciduous's
+# version: least-privilege `permissions:`, actions pinned by SHA, only
+# tracked graph files are removed (no `git add -A`), PR numbers reach the
+# shell through env, and fork PRs are skipped.
+#
+# Opening the PR needs the org/repo setting "Allow GitHub Actions to create
+# and approve pull requests". Work-Right has it off (2026-11), so the job
+# pushes the branch and leaves a warning with a link to open the PR by hand.
+#
+# Jira projects: the cleanup PR is exempt from the "Jira key in PR title"
+# check. Opened by hand, the check runs and exempts it by branch name;
+# pushed by this job, no workflow runs on it, so the job reports the check
+# itself on each commit it pushes (statuses: write).
 name: Cleanup Decision Graph PNGs
 
 on:
   pull_request:
     types: [closed]
 
+permissions: {}
+
 jobs:
   cleanup:
-    # Only run if PR was merged (not just closed)
-    if: github.event.pull_request.merged == true
+    # Merged (not just closed) PRs from this repo only.
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.event.repository.default_branch }}
 
-      - name: Find and remove decision graph PNGs
-        id: find-pngs
+      - name: Remove decision graph PNGs and their DOT files
+        id: find
         run: |
-          # Find decision graph PNGs (in docs/ or root)
-          PNGS=$(find . -name "decision-graph*.png" -o -name "deciduous-graph*.png" 2>/dev/null | grep -v node_modules || true)
+          set -euo pipefail
+          # Tracked files only, matched on the file name (as deciduous's
+          # `find -name` did), so a decision-graphs/ folder's other PNGs stay.
+          found=false
+          while IFS= read -r -d '' png; do
+            found=true
+            git rm -q -- "$png"
+            echo "Removed: $png"
+            dot="${png%.png}.dot"
+            if git ls-files --error-unmatch -- "$dot" >/dev/null 2>&1; then
+              git rm -q -- "$dot"
+              echo "Removed: $dot"
+            fi
+          done < <(git ls-files -z -- ':(glob)**/decision-graph*.png' ':(glob)**/deciduous-graph*.png')
+          [ "$found" = true ] || echo "No decision graph PNGs found"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
 
-          if [ -z "$PNGS" ]; then
-            echo "No decision graph PNGs found"
-            echo "found=false" >> $GITHUB_OUTPUT
-          else
-            echo "Found PNGs to clean up:"
-            echo "$PNGS"
-            echo "found=true" >> $GITHUB_OUTPUT
-
-            # Remove the files
-            echo "$PNGS" | xargs rm -f
-
-            # Also remove corresponding .dot files
-            for png in $PNGS; do
-              dot_file="${png%.png}.dot"
-              if [ -f "$dot_file" ]; then
-                rm -f "$dot_file"
-                echo "Also removed: $dot_file"
-              fi
-            done
-          fi
-
-      - name: Create cleanup PR
-        if: steps.find-pngs.outputs.found == 'true'
-        run: |
-          # Check if there are changes to commit
-          if git diff --quiet && git diff --staged --quiet; then
-            echo "No changes to commit"
-            exit 0
-          fi
-
-          # Configure git
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          # Create branch and commit
-          BRANCH="cleanup/decision-graphs-pr-${{ github.event.pull_request.number }}"
-          git checkout -b "$BRANCH"
-          git add -A
-          git commit -m "chore: cleanup decision graph assets from PR #${{ github.event.pull_request.number }}"
-          git push origin "$BRANCH"
-
-          # Create and auto-merge PR
-          gh pr create \
-            --title "chore: cleanup decision graph assets from PR #${{ github.event.pull_request.number }}" \
-            --body "Automated cleanup of decision graph PNG/DOT files that were used in PR #${{ github.event.pull_request.number }}.
-
-          These files served their purpose for PR review and are no longer needed." \
-            --head "$BRANCH" \
-            --base main
-
-          # Auto-merge (requires auto-merge enabled on repo)
-          gh pr merge "$BRANCH" --auto --squash --delete-branch || echo "Auto-merge not enabled, PR created for manual merge"
+      - name: Push cleanup branch and open PR
+        if: steps.find.outputs.found == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          branch="cleanup/decision-graphs-pr-${PR_NUMBER}"
+          title="chore: cleanup decision graph assets from PR #${PR_NUMBER}"
+          git switch -c "$branch"
+          # Only the removals staged above.
+          git commit -q -m "$title"
+          # The branch is this job's own, one per PR; --force lets a re-run
+          # replace a cleanup branch an earlier run left unmerged.
+          git push --force origin "$branch"
+
+          # Pushes and PRs made with this token start no workflows, so a Jira
+          # project's required "Jira key in PR title" check would never
+          # report on this commit, and the PR would wait forever. Report it
+          # for every pushed commit (re-runs too). The cleanup PR is exempt
+          # anyway: see scripts/check_pr_title.py.
+          if [ -f .project-template.json ] && jq -e '.tracker == "jira"' .project-template.json >/dev/null; then
+            gh api -X POST "repos/${REPO}/statuses/$(git rev-parse HEAD)" \
+              -f state=success -f context="Jira key in PR title" \
+              -f description="Exempt: decision-graph cleanup PR" >/dev/null \
+              || echo "::warning::Couldn't report the Jira key check; the cleanup PR may wait on it."
+          fi
+
+          body="Automated cleanup of decision graph PNG/DOT files used in PR #${PR_NUMBER}. They served their purpose for review."
+          if gh pr create --title "$title" --body "$body" --head "$branch" --base "$BASE"; then
+            gh pr merge "$branch" --auto --squash --delete-branch \
+              || echo "Auto-merge not enabled; merge the cleanup PR by hand."
+          else
+            url="https://github.com/${REPO}/compare/${BASE}...${branch}?expand=1"
+            echo "::warning::Couldn't open the cleanup PR (it may already be open, or Actions may not be allowed to create PRs). Open or check it here: ${url}"
+            echo "Cleanup branch pushed. Open the PR: ${url}" >> "$GITHUB_STEP_SUMMARY"
+          fi

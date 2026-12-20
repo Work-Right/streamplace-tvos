@@ -39,7 +39,9 @@ local sessions get them from both here and `~/.claude/CLAUDE.md`.
   current. The `AI review` workflows (`.github/workflows/review-*.yml`)
   run PR-Agent on Claude, which posts one review comment per PR and
   updates it on each non-bot push. Draft PRs are skipped: the first
-  review runs when the PR is marked ready. A PR comment starting with
+  review runs when the PR is marked ready. Dependabot PRs are skipped
+  too (they run without the API key); comment `/review` to review one.
+  A PR comment starting with
   `/` (`/review`, `/describe`, `/improve`) re-runs it on demand, but only
   from someone with write access and only on a same-repo branch, not a
   fork. Its findings are input, not orders: check each one before
@@ -47,33 +49,46 @@ local sessions get them from both here and `~/.claude/CLAUDE.md`.
 - **Deploy.** Railway unless stated otherwise. Frontend is SvelteKit unless
   stated otherwise.
 - **GitHub org.** `Work-Right`.
-- **Chainlink + deciduous.** Issue tracking via `chainlink issue …`,
-  decisions via `deciduous nodes`. Issue records live in
-  `.chainlink/issues.db` (gitignored; the pre-commit hook backs it up to
-  R2 — ADR 0002). The JSON export is regenerated locally and never
-  committed (ADR 0005). `scripts/restore-dbs.sh` restores a fresh clone
-  from the **last successful** R2 upload — the backup step is
-  non-blocking, so a failed or unconfigured upload means recovery is
-  stale or unavailable; heed the hook's backup warnings. Every upload
-  also keeps a dated copy (`restore-dbs.sh --list`, then `--from STAMP`),
-  and the hook refuses to upload a DB with under half the last backup's
-  rows — a 🛑 there usually means the live DB was destroyed and recreated
-  empty: restore, don't commit around it. Only for an intended shrink:
+- **Issue tracking: Jira project `ST`** on `makeworkbetter.atlassian.net`,
+  through the Atlassian MCP. Jira is the only tracker. Before starting work,
+  find the item (JQL) or create one. Put its key in the branch name and the
+  PR title (`ST-123: …`); the `Jira key` CI check fails a PR whose title has
+  none (bot PRs and the decision-graph cleanup PR are exempt). Move the item
+  to *In Progress* when you start; Jira automation moves it after that (PR
+  opened → *In Review*, merged to `main` → *Done*), matching items by the
+  keys in the PR's branch name, title, body and commit messages, so mention
+  only the keys the PR ships. Before you stop, add a comment starting
+  `Handoff:` saying where things stand and what's next. When resuming an
+  item, read its latest `Handoff:` comment first. Cloud sessions use Jira
+  the same way.
+- **Decisions: deciduous.** Decisions via `deciduous nodes`. The
+  database lives in `.deciduous/deciduous.db` (gitignored; the pre-commit
+  hook backs it up to R2 — project-template ADR 0002). `scripts/restore-dbs.sh`
+  restores a fresh clone from the **last successful** R2 upload — the backup
+  step is non-blocking, so a failed or unconfigured upload means recovery is
+  stale or unavailable; heed the hook's backup warnings. Every upload also
+  keeps a dated copy (`restore-dbs.sh --list`, then `--from STAMP`), and the
+  hook refuses to upload a DB with under half the last backup's rows — a 🛑
+  there usually means the live DB was destroyed and recreated empty:
+  restore, don't commit around it. Only for an intended shrink:
   `BACKUP_ALLOW_SHRINK=1 git commit …`.
-- **Cloud sessions don't use the tracker.** A claude.ai cloud session
-  starts with an empty `.chainlink/issues.db`, which never syncs back, and
-  ids are one sqlite sequence, so an issue created there would reuse an
-  id already taken on the Mac. The hooks therefore don't enforce issues
-  when `CLAUDE_CODE_REMOTE=true`, and the pre-commit hook never uploads a
-  cloud session's databases to R2, even when the environment holds the
-  backup credentials. Don't create or close chainlink issues in a cloud
-  session; if Bryan gave you an issue number, cite it in the PR.
-- **Chainlink issues are not in git.** `.chainlink/issues.db` is the
-  source of truth and the pre-commit hook backs it up to R2 on every
-  commit; `.chainlink/issues-export.json` is regenerated each commit but
-  gitignored and never staged (ADR 0005 — committing it caused a JSON
-  conflict on every branch integration). A fresh clone has no issues
-  until `scripts/restore-dbs.sh` pulls the DB down from R2.
+- **Git guardrails** are Claude Code permissions (`permissions.deny` in
+  `.claude/settings.json`): rebase, reset, cherry-pick, tag, branch
+  delete/rename, clean, am, apply, `checkout .`, `restore .`, force-push and
+  turning the git hooks off (`--no-verify`, `core.hooksPath`) are refused
+  in their common spellings. These are pattern rules, not a sandbox:
+  `git -C <dir> …`, wrappers (`env`, `xargs`, `sh -c`) and `GIT_CONFIG_*`
+  variables get past them. Treat the rules as the policy, not the limit.
+  `git merge` is allowed. Don't work around a refusal; say so instead.
+  The rules match anywhere in a command, so a commit message or PR body
+  that quotes a denied flag is refused too: describe it, or pass the text
+  from a file (`git commit -F`, `gh pr create --body-file`).
+- **Historical `#N` references (chainlink) mean `ST-N`.** Issues before the
+  move to Jira were chainlink `#N`; each was imported as `ST-N` with the
+  same number. The chainlink JSON export is attached to Jira item `ST-56`,
+  not committed (this repo is public). This covers chainlink issue refs
+  only: a `(#N)` in a PR title or merge commit is a GitHub PR, and `#N` in
+  template-managed files is a project-template issue.
 - **Test environment for hooks.** The pre-push hook runs the test suite
   without `.env`. Variables the tests need go in `.hookenv` (gitignored,
   `KEY=value` lines), which the hook loads first.
