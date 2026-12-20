@@ -36,6 +36,42 @@ public struct Teleport: Sendable, Hashable {
         return "\(s / 60):" + String(format: "%02d", s % 60)
     }
 
+    /// Waits for the countdown, then says where to go. Nil if cancelled, as
+    /// when the streamer calls it off.
+    ///
+    /// The new stream's title and share link want a handle, so a slow `lookup`
+    /// (say, right after a reconnect) gets a moment, but nothing hangs on it.
+    /// - Parameter knownHandle: asked once the countdown is over.
+    public func destination(knownHandle: @MainActor () -> String?,
+                            lookup: @escaping @Sendable (String) async throws -> String?,
+                            timeout: Duration = .seconds(3)) async -> ProfileRef? {
+        let wait = startsAt.timeIntervalSinceNow
+        if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+        guard !Task.isCancelled else { return nil }
+        var handle = await knownHandle()
+        if handle == nil { handle = await Self.retry(lookup, for: target, timeout: timeout) }
+        guard !Task.isCancelled else { return nil }
+        return ProfileRef(did: target, handle: handle ?? target)
+    }
+
+    private static func retry(_ lookup: @escaping @Sendable (String) async throws -> String?, for did: String,
+                              timeout: Duration) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            // Retry a quick failure until the timeout child wins the race.
+            group.addTask {
+                while !Task.isCancelled {
+                    if let handle = try? await lookup(did) { return handle }
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                return nil
+            }
+            group.addTask { try? await Task.sleep(for: timeout); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
     fileprivate struct Wire: Decodable {
         let uri: String?
         let cid: String?

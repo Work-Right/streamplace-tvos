@@ -388,7 +388,9 @@ struct AddToTVButton: View {
         if model.companion.supportsMultiview, playing?.shows(streamer.did) != true, streamer.did.hasPrefix("did:") {
             let room = playing?.canAddStream ?? true
             Button { model.multiview(.add(streamer: streamer)) } label: {
-                Label(room ? "Add to TV" : "TV Multiview Is Full", systemImage: "plus.rectangle.on.rectangle")
+                // Over another app the TV can't open a multiview, only keep it for later.
+                let add = playing?.overAnotherApp == true ? "Save for TV Multiview" : "Add to TV"
+                Label(room ? add : "TV Multiview Is Full", systemImage: "plus.rectangle.on.rectangle")
             }
             .disabled(!room)
         }

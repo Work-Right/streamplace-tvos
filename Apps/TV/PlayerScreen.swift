@@ -11,8 +11,9 @@ struct PlayerScreen: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            LivePlayerView(controller: session.playback, actions: actions)
+            LivePlayerView(controller: session.playback, pip: model.pip, actions: actions)
                 .ignoresSafeArea()
+                .onAppear { model.pip.didShowPlayer() }
 
             if model.chatOverlayVisible {
                 ChatOverlay(room: session.room, pairedDevices: model.companion.connectedDevices.count)
@@ -69,11 +70,11 @@ struct LivePlayerView: UIViewControllerRepresentable {
     }
 
     let controller: PlaybackController
+    let pip: PictureInPicture
     let actions: [Action]
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
-        let vc = AVPlayerViewController()
-        vc.player = controller.player
+        let vc = pip.controller(for: controller.player)
         vc.requiresLinearPlayback = false
         vc.transportBarCustomMenuItems = menuItems
         return vc
@@ -84,9 +85,11 @@ struct LivePlayerView: UIViewControllerRepresentable {
         vc.transportBarCustomMenuItems = menuItems
     }
 
+    func makeCoordinator() -> PictureInPicture { pip }
+
     /// Lets go of the player, which carries on in whatever shows it next.
-    static func dismantleUIViewController(_ vc: AVPlayerViewController, coordinator: ()) {
-        vc.player = nil
+    static func dismantleUIViewController(_ vc: AVPlayerViewController, coordinator: PictureInPicture) {
+        coordinator.release(vc)
     }
 
     private var menuItems: [UIAction] {

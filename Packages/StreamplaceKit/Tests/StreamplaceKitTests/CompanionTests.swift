@@ -148,7 +148,7 @@ struct CompanionPairingTests {
         phone.send(.play(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test")))
         try await waitUntil { commands.count == 2 }
         #expect(commands == [.setChatOverlay(true), .play(ProfileRef(did: "did:plc:abc", handle: "abc.test"))])
-        let np = CompanionMessage.NowPlaying(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test"), title: "Live", nodeURL: URL(string: "https://stream.place")!, chatOverlayVisible: true)
+        let np = CompanionMessage.NowPlaying(streamer: ProfileRef(did: "did:plc:abc", handle: "abc.test"), title: "Live", nodeURL: URL(string: "https://stream.place")!, chatOverlayVisible: true, overAnotherApp: true)
         server.publish(np)
         try await waitUntil { phone.nowPlaying == np }
 
@@ -157,6 +157,12 @@ struct CompanionPairingTests {
         try await waitUntil { server.connectedDevices.isEmpty }
         phone.connect(to: tv(server, port: port))
         try await waitUntil { phone.connectedTVName != nil && phone.nowPlaying == np }
+    }
+
+    @Test func readsNowPlayingFromBuildsWithoutPictureInPicture() throws {
+        let json = #"{"streamer":{"did":"did:plc:abc","handle":"abc.test"},"title":"Live","nodeURL":"https://stream.place","chatOverlayVisible":true}"#
+        let np = try JSONDecoder().decode(CompanionMessage.NowPlaying.self, from: Data(json.utf8))
+        #expect(np.overAnotherApp == nil)
     }
 
     /// tvOS closes the listener on suspend and reopens it on resume (on a new

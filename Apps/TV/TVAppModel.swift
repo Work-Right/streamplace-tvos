@@ -1,4 +1,4 @@
-import Foundation
+import AVFoundation
 import Observation
 import StreamplaceKit
 import UIKit
@@ -24,6 +24,8 @@ final class TVAppModel {
     enum Mode {
         case idle
         case single(StreamSession)
+        /// Playing in the small window, over Browse or another app.
+        case pictureInPicture(StreamSession)
         case multiview
     }
 
@@ -38,12 +40,29 @@ final class TVAppModel {
     /// Chat beside a multiview, kept apart so one never changes the other.
     private(set) var multiviewChatVisible = false
     private var suspended = false
+    private var isBackground = false
+    let pip = PictureInPicture()
+    /// The teleport the Picture in Picture window is waiting on.
+    private var pipTeleport: (teleport: Teleport, task: Task<Void, Never>)?
     /// Whose teleport left a multiview with the one stream now playing.
     private var teleportedFrom: String?
 
-    var isWatching: Bool { if case .idle = mode { false } else { true } }
+    /// Whether something plays full screen.
+    var isWatching: Bool {
+        switch mode {
+        case .idle, .pictureInPicture: false
+        case .single, .multiview: true
+        }
+    }
+    private var isPictureInPicture: Bool { if case .pictureInPicture = mode { true } else { false } }
     var isMultiview: Bool { if case .multiview = mode { true } else { false } }
-    private var single: StreamSession? { if case .single(let s) = mode { s } else { nil } }
+    /// The one stream playing, full screen or in Picture in Picture.
+    private var single: StreamSession? {
+        switch mode {
+        case .single(let s), .pictureInPicture(let s): s
+        case .idle, .multiview: nil
+        }
+    }
 
     let companion: CompanionServer
     private var refreshTask: Task<Void, Never>?
@@ -54,12 +73,18 @@ final class TVAppModel {
         api = StreamplaceAPI(nodeURL: node)
         companion = CompanionServer(tvID: Self.stableTVID(), tvName: Self.tvName(), nodeURL: node)
         companion.onCommand = { [weak self] command in self?.handle(command) }
+        pip.onStart = { [weak self] player in self?.pictureInPictureStarted(player) }
+        pip.onRestore = { [weak self] in self?.restoreFromPictureInPicture() }
+        pip.onClose = { [weak self] in self?.stopPlayback() }
     }
 
     // MARK: Lifecycle
 
     func start() {
+        isBackground = false
+        if !isPictureInPicture { Self.setAudio(mixing: false) }
         companion.start()
+        if isPictureInPicture { publishNowPlaying() }
         startAutoRefresh()
         if suspended {
             suspended = false
@@ -79,8 +104,11 @@ final class TVAppModel {
     }
 
     func suspend() {
+        isBackground = true
         refreshTask?.cancel()
         refreshTask = nil
+        // Picture in Picture keeps the app running, and the phone is its remote.
+        if isPictureInPicture { return publishNowPlaying() }
         // Sockets don't survive suspension on tvOS; close cleanly and reopen on resume.
         companion.stop()
         // Several video layers can't play in the background; they reload live on resume.
@@ -159,7 +187,13 @@ final class TVAppModel {
     // MARK: Playback
 
     /// Plays one stream on its own. A saved lineup stays as it is.
-    func play(_ streamer: ProfileRef) {
+    func play(_ streamer: ProfileRef, fromPhone: Bool = false) {
+        if isPictureInPicture {
+            // Over another app, a phone can't bring us to the front. A link
+            // can, and may get here before we hear that we're active.
+            if fromPhone, isBackground { return switchPictureInPicture(to: streamer) }
+            leavePictureInPicture()
+        }
         if let current = single, current.did == streamer.did { return }
         // If it's one of the tiles, carry on with the same player.
         let existing = sessions.values.first { $0.did == streamer.did }
@@ -175,11 +209,21 @@ final class TVAppModel {
 
     /// Stops everything and returns to Browse. The lineup is kept.
     func stopPlayback() {
+        // Unloading the stream first closes the window without pausing the
+        // show in another app; taking its player away first doesn't.
         stopSessions(except: nil)
+        let wasPictureInPicture = isPictureInPicture
         lineup.exitFullScreen()
         teleportedFrom = nil
         mode = .idle
+        pip.close()
+        stopWaitingToTeleport()
         publishNowPlaying()
+        // Nothing keeps the app running now; `start()` puts both back.
+        if isBackground {
+            companion.stop()
+            releaseAudio()
+        } else if wasPictureInPicture { Self.setAudio(mixing: false) }
     }
 
     func setChatOverlay(_ visible: Bool) {
@@ -191,9 +235,12 @@ final class TVAppModel {
         streams.first { $0.author.did == streamer.did }?.title
     }
 
-    private func makeSession(for streamer: ProfileRef) -> StreamSession {
-        let session = StreamSession(streamer: streamer, listedTitle: title(for: streamer), api: api)
-        session.onChange = { [weak self] in self?.publishNowPlaying() }
+    private func makeSession(for streamer: ProfileRef, playback: PlaybackController? = nil) -> StreamSession {
+        let session = StreamSession(streamer: streamer, listedTitle: title(for: streamer), api: api, playback: playback)
+        session.onChange = { [weak self] in
+            self?.publishNowPlaying()
+            self?.updatePictureInPicture()
+        }
         return session
     }
 
@@ -203,14 +250,112 @@ final class TVAppModel {
         sessions = [:]
     }
 
+    // MARK: Picture in Picture
+
+    private func pictureInPictureStarted(_ player: AVPlayer) {
+        guard case .single(let session) = mode, session.playback.player === player else { return pip.close() }
+        mode = .pictureInPicture(session)
+        session.playback.captionStyle = .pictureInPicture
+        Self.setAudio(mixing: true)
+        // Home was pressed before the window finished opening.
+        if isBackground { companion.start() }
+        publishNowPlaying()
+        updatePictureInPicture()
+    }
+
+    private func restoreFromPictureInPicture() {
+        guard case .pictureInPicture(let session) = mode else { return }
+        becomeFullScreen(session)
+    }
+
+    /// Closes the window and carries on full screen, without reloading.
+    private func leavePictureInPicture() {
+        guard case .pictureInPicture(let session) = mode else { return }
+        pip.close()
+        becomeFullScreen(session)
+    }
+
+    private func becomeFullScreen(_ session: StreamSession) {
+        stopWaitingToTeleport()
+        session.playback.captionStyle = .standard
+        Self.setAudio(mixing: false)
+        mode = .single(session)
+        publishNowPlaying()
+    }
+
+    /// Shows another stream in the open window. It has to be the same AVPlayer:
+    /// giving the window a new one pauses the show in the other app.
+    private func switchPictureInPicture(to streamer: ProfileRef) {
+        guard case .pictureInPicture(let old) = mode, old.did != streamer.did else { return }
+        stopWaitingToTeleport()
+        let next = makeSession(for: streamer, playback: old.playback)
+        old.stop(keepingPlayback: true)
+        teleportedFrom = nil
+        mode = .pictureInPicture(next)
+        next.start()
+        publishNowPlaying()
+    }
+
+    /// Does what the full-screen player's overlays would: follows a teleport,
+    /// and doesn't leave an ended stream in the corner.
+    private func updatePictureInPicture() {
+        guard case .pictureInPicture(let session) = mode else { return }
+        // A streamer often ends right after sending everyone on: follow them first.
+        if session.status == .ended, session.teleport == nil { return stopPlayback() }
+        guard session.teleport != pipTeleport?.teleport else { return }
+        stopWaitingToTeleport()
+        guard let teleport = session.teleport else { return }
+        pipTeleport = (teleport, Task { [weak self, api] in
+            let target = await teleport.destination(knownHandle: { nil }, lookup: { try await api.profiles(dids: [$0])[$0]?.handle })
+            if let target { self?.switchPictureInPicture(to: target) }
+        })
+    }
+
+    private func stopWaitingToTeleport() {
+        pipTeleport?.task.cancel()
+        pipTeleport = nil
+    }
+
+    /// Tells the other app we're done with the sound, so its show carries on.
+    /// The window just closed, so without the background task tvOS could
+    /// suspend us partway through.
+    private func releaseAudio() {
+        let task = UIApplication.shared.beginBackgroundTask()
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        } catch {
+            print("Couldn't release audio: \(error.localizedDescription)")
+        }
+        UIApplication.shared.endBackgroundTask(task)
+    }
+
+    /// Mixing lets a stream in Picture in Picture load, switch and stop without
+    /// pausing the show in another app. tvOS still keeps it silent beside one.
+    static func setAudio(mixing: Bool) {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: mixing ? .mixWithOthers : [])
+        } catch {
+            print("Couldn't set up audio: \(error.localizedDescription)")
+        }
+    }
+
     // MARK: Multiview
 
     /// Adds a stream to the lineup from Browse, without starting anything.
-    func addToLineup(_ streamer: ProfileRef) { lineup.add(streamer) }
+    func addToLineup(_ streamer: ProfileRef) {
+        lineup.add(streamer)
+        publishNowPlaying() // phones show whether there's room
+    }
 
-    func removeFromLineup(_ id: TileID) { lineup.remove(id) }
+    func removeFromLineup(_ id: TileID) {
+        lineup.remove(id)
+        publishNowPlaying()
+    }
 
-    func clearLineup() { lineup.clear() }
+    func clearLineup() {
+        lineup.clear()
+        publishNowPlaying()
+    }
 
     func watchMultiview() {
         guard lineup.tiles.count > 1 else { return }
@@ -299,7 +444,9 @@ final class TVAppModel {
         case .multiview:
             lineup.add(streamer)
             showLineup()
-        case .single:
+        case .pictureInPicture where isBackground:
+            addToLineup(streamer) // nowhere to show it over another app
+        case .single, .pictureInPicture:
             guard streamer.did != playingRef?.did else { return }
             addPlayingToMultiview(with: streamer)
         case .idle:
@@ -314,6 +461,7 @@ final class TVAppModel {
     /// Makes the players match the lineup: starts new tiles, stops ones that
     /// left, and lets only the audible one be heard.
     private func showLineup() {
+        leavePictureInPicture()
         guard lineup.tiles.count > 1 else {
             // One stream left: it becomes the normal player, uninterrupted.
             let last = lineup.tiles.first
@@ -360,9 +508,10 @@ final class TVAppModel {
         switch mode {
         case .idle:
             companion.publish(nil)
-        case .single(let session):
+        case .single(let session), .pictureInPicture(let session):
             companion.publish(.init(streamer: session.streamer, title: session.title, nodeURL: nodeURL,
-                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom))
+                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom,
+                                    overAnotherApp: isPictureInPicture && isBackground))
         case .multiview:
             let snapshot = MultiviewSnapshot(state: lineup, chatVisible: multiviewChatVisible) { tile in
                 let session = sessions[tile.id]
@@ -376,7 +525,7 @@ final class TVAppModel {
 
     private func handle(_ command: CompanionServer.Command) {
         switch command {
-        case .play(let streamer): play(streamer)
+        case .play(let streamer): play(streamer, fromPhone: true)
         case .stop: stopPlayback()
         case .setChatOverlay(let visible): setChatOverlay(visible)
         case .multiview(let command): apply(command)

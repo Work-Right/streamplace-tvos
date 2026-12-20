@@ -8,8 +8,7 @@ struct StreamplaceTVApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // Live video should keep playing with the ambient audio session rules of a media app.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        TVAppModel.setAudio(mixing: false)
     }
 
     var body: some Scene {
@@ -51,7 +50,7 @@ struct RootView: View {
         }
         // One cover for everything that plays: switching stream, or between one
         // stream and several, happens inside it without interrupting playback.
-        .fullScreenCover(isPresented: Binding(get: { model.isWatching }, set: { if !$0 { model.stopPlayback() } })) {
+        .fullScreenCover(isPresented: Binding(get: { model.isWatching }, set: { if !$0, model.isWatching { model.stopPlayback() } })) {
             WatchScreen().environment(model)
         }
         .onOpenURL { url in
@@ -73,7 +72,7 @@ struct WatchScreen: View {
             switch model.mode {
             case .single(let session): PlayerScreen(session: session)
             case .multiview: MultiviewScreen()
-            case .idle: EmptyView()
+            case .idle, .pictureInPicture: EmptyView()
             }
         }
     }

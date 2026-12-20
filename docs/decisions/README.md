@@ -51,3 +51,4 @@ Based on Michael Nygard's original format:
 
 - [0001 — Record architecture decisions](0001-record-architecture-decisions.md)
 - [0005 — Multiview](0005-multiview.md)
+- [0006 — Picture in Picture on Apple TV](0006-tvos-picture-in-picture.md)

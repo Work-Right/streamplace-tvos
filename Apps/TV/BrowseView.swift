@@ -23,6 +23,13 @@ struct BrowseView: View {
         .onAppear { if UserDefaults.standard.bool(forKey: "SPShowPairing") { showPairing = true } }
         #endif
         .sheet(isPresented: $showSettings) { SettingsView().environment(model) }
+        // The player can't open over a sheet. It can be asked to from a phone,
+        // or by the Picture in Picture window's full-screen button.
+        .onChange(of: model.isWatching) { _, watching in
+            guard watching else { return }
+            showPairing = false
+            showSettings = false
+        }
     }
 
     private var header: some View {

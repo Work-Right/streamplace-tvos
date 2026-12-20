@@ -1,4 +1,5 @@
 import AVKit
+import StreamplaceKit
 import SwiftUI
 
 // MARK: - Playback
@@ -13,7 +14,17 @@ final class PlaybackController {
         case failed(String)
     }
 
+    enum CaptionStyle {
+        /// Whatever the viewer chose in the player, at the system's size.
+        case standard
+        /// On if the stream has any, and enlarged for the small window.
+        case pictureInPicture
+    }
+
     let player = AVPlayer()
+    var captionStyle = CaptionStyle.standard {
+        didSet { if captionStyle != oldValue { applyCaptionStyle() } }
+    }
     private(set) var problem: Problem?
     /// True while frames are actually playing (not buffering or paused).
     private(set) var isPlaying = false
@@ -29,6 +40,10 @@ final class PlaybackController {
     private var stallObserver: NSObjectProtocol?
     private var retryTask: Task<Void, Never>?
     private var playingObservation: NSKeyValueObservation?
+    private var captionTask: Task<Void, Never>?
+    /// The item Picture in Picture turned captions on for, and whether it was
+    /// loaded then, so the viewer never had a say about its captions.
+    private var captionsTurnedOn: (item: AVPlayerItem, isNew: Bool)?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -69,6 +84,9 @@ final class PlaybackController {
         retryTask?.cancel()
         retryTask = nil
         statusObservation = nil
+        captionTask?.cancel()
+        captionTask = nil
+        captionsTurnedOn = nil
         if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
         if let stallObserver { NotificationCenter.default.removeObserver(stallObserver) }
         failObserver = nil
@@ -101,7 +119,45 @@ final class PlaybackController {
         item.externalMetadata = metadata()
         observe(item)
         player.replaceCurrentItem(with: item)
+        if captionStyle == .pictureInPicture { applyCaptionStyle(isNewItem: true) }
         player.play()
+    }
+
+    // MARK: Captions
+
+    private func applyCaptionStyle(isNewItem: Bool = false) {
+        captionTask?.cancel()
+        captionTask = nil
+        guard let item = player.currentItem else { return }
+        switch captionStyle {
+        case .pictureInPicture:
+            // The system's own size can't be read from across the room in so small a window.
+            let larger = [kCMTextMarkupAttribute_RelativeFontSize as String: 250]
+            item.textStyleRules = AVTextStyleRule(textMarkupAttributes: larger).map { [$0] }
+            captionTask = Task { [weak self] in await self?.turnOnCaptions(in: item, isNew: isNewItem) }
+        case .standard:
+            item.textStyleRules = nil
+            let turnedOn = captionsTurnedOn
+            captionsTurnedOn = nil
+            guard let turnedOn, turnedOn.item === item else { return }
+            captionTask = Task {
+                guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), !Task.isCancelled else { return }
+                if turnedOn.isNew { item.selectMediaOptionAutomatically(in: group) } else { item.select(nil, in: group) }
+            }
+        }
+    }
+
+    private func turnOnCaptions(in item: AVPlayerItem, isNew: Bool) async {
+        guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+              !Task.isCancelled, item === player.currentItem, captionStyle == .pictureInPicture,
+              item.currentMediaSelection.selectedMediaOption(in: group) == nil else { return }
+        let tracks = group.options.map {
+            CaptionTrack(language: $0.extendedLanguageTag, isForcedOnly: $0.hasMediaCharacteristic(.containsOnlyForcedSubtitles),
+                         isClosedCaption: $0.mediaType == .closedCaption)
+        }
+        guard let best = CaptionTrack.best(of: tracks, languages: Locale.preferredLanguages) else { return }
+        captionsTurnedOn = (item, isNew)
+        item.select(group.options[best], in: group)
     }
 
     private func metadata() -> [AVMetadataItem] {

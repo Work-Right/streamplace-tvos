@@ -5,17 +5,18 @@ import StreamplaceKit
 /// One stream being watched: its player, its chat, and what to call it.
 ///
 /// The app model starts and stops sessions. Views only draw them, so moving a
-/// stream between full screen, a tile and the normal player never reloads it.
+/// stream between full screen, a tile, the normal player and Picture in Picture
+/// never reloads it.
 @MainActor
 @Observable
 final class StreamSession: Identifiable {
     let streamer: ProfileRef
     let room: ChatRoom
-    let playback = PlaybackController()
+    let playback: PlaybackController
     private let api: StreamplaceAPI
     /// The title from the browse list, until the stream's own record arrives.
     private let listedTitle: String?
-    /// Called when the title or status changes.
+    /// Called when the title, status or teleport changes.
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var running = false
     @ObservationIgnored private var wasEnded = false
@@ -27,9 +28,13 @@ final class StreamSession: Identifiable {
         let title, name: String
         let ended: Bool
         let status: MultiviewSnapshot.Status
+        let teleport: Teleport?
     }
 
-    init(streamer: ProfileRef, listedTitle: String?, api: StreamplaceAPI) {
+    /// - Parameter playback: the player to take over from another session, for
+    ///   switching stream inside an open Picture in Picture window.
+    init(streamer: ProfileRef, listedTitle: String?, api: StreamplaceAPI, playback: PlaybackController? = nil) {
+        self.playback = playback ?? PlaybackController()
         self.streamer = streamer
         self.listedTitle = listedTitle
         self.api = api
@@ -54,19 +59,33 @@ final class StreamSession: Identifiable {
         }
     }
 
+    /// Where the streamer is sending everyone, if they are.
+    var teleport: Teleport? { room.state.activeTeleport.flatMap { $0.target == did ? nil : $0 } }
+
+    private var videoURL: URL {
+        #if DEBUG
+        // `-SPVideoURL <m3u8>` plays that for the `-SPAutoplay` stream, e.g. a sample with subtitles.
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: "SPAutoplay") == streamer.did,
+           let url = defaults.string(forKey: "SPVideoURL").flatMap(URL.init) { return url }
+        #endif
+        return api.hlsURL(streamer: streamer.did)
+    }
+
     /// Starts the stream, or carries on if it was paused: a tile has no pause.
     func start() {
         guard !running else { return playback.resumeIfPaused() }
         running = true
         room.start()
-        playback.load(url: api.hlsURL(streamer: streamer.did), title: title, subtitle: displayName)
+        playback.load(url: videoURL, title: title, subtitle: displayName)
         track()
     }
 
-    func stop() {
+    /// - Parameter keepingPlayback: another session is taking over the player.
+    func stop(keepingPlayback: Bool = false) {
         running = false
         onChange = nil
-        playback.stop()
+        if !keepingPlayback { playback.stop() }
         room.stop()
     }
 
@@ -88,11 +107,11 @@ final class StreamSession: Identifiable {
     private func track() {
         guard running else { return }
         let now = withObservationTracking {
-            Tracked(title: title, name: displayName, ended: room.state.isEnded, status: status)
+            Tracked(title: title, name: displayName, ended: room.state.isEnded, status: status, teleport: teleport)
         } onChange: { [weak self] in
             Task { @MainActor in self?.track() }
         }
-        // Every chat message lands here too; only these four matter.
+        // Every chat message lands here too; only these matter.
         guard now != last else { return }
         last = now
         let ended = now.ended
