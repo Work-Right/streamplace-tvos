@@ -5,11 +5,12 @@ import SwiftUI
 /// One stream: video, who's streaming, and chat.
 ///
 /// - iPhone portrait: video on top, chat below.
-/// - iPhone landscape: video only, full screen.
+/// - iPhone landscape: video only, full screen (chat while the on-TV box is collapsed).
 /// - iPad (regular width): video and details on the left, chat on the right.
 ///
 /// When the paired TV is already playing this stream, the phone shows chat
-/// only (second-screen mode) unless the viewer asks to watch here too.
+/// only (second-screen mode) unless the viewer asks to watch here too. The
+/// "Playing on…" box can be collapsed to a slim bar so chat fills the screen.
 struct StreamScreen: View {
     let streamer: ProfileRef
     /// Where a teleport sent this screen, replacing `streamer`.
@@ -25,52 +26,61 @@ struct StreamScreen: View {
     @Environment(CompanionModel.self) private var model
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var room: ChatRoom?
+    @State private var draft = ChatDraft()
     @State private var playback = PlaybackController()
     @State private var webrtc = WebRTCPlayback()
     /// WebRTC (about a second behind live) vs HLS (several seconds).
     @AppStorage("place.stream.lowLatency") private var lowLatency = true
     /// Set when the viewer wants local video even though the TV is playing this stream.
     @State private var watchHereToo = false
+    /// Whether the viewer collapsed the "Playing on…" box. Remembered, so someone who
+    /// uses the phone for chat gets full-screen chat for every stream on the TV.
+    @AppStorage("place.stream.onTVCollapsed") private var onTVCollapsed = false
 
     var body: some View {
         GeometryReader { geo in
-            if vSize == .compact {
+            if vSize == .compact, !chatOnly {
                 // iPhone landscape: the video is the whole screen.
                 videoArea.ignoresSafeArea()
             } else if hSize == .regular, geo.size.width > geo.size.height {
                 // iPad landscape (or a wide window): chat in a column beside the video.
-                HStack(spacing: 0) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            videoArea
-                            StreamDetails(streamer: current, room: room, isLive: isLive)
-                            if isOffline {
-                                PastStreamsStrip(did: room?.state.streamer?.did ?? current.did)
-                                RecommendationsStrip(did: current.did)
+                VStack(spacing: 0) {
+                    if chatOnly { onTVBar }
+                    HStack(spacing: 0) {
+                        if !chatOnly {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    videoArea
+                                    StreamDetails(streamer: current, room: room, isLive: isLive)
+                                    offlineStrips
+                                }
                             }
+                            .scrollBounceBehavior(.basedOnSize)
+                            Divider()
                         }
+                        // One chat view in both layouts, so collapsing keeps the scroll position.
+                        chatArea.frame(width: chatOnly ? nil : min(400, geo.size.width * 0.36))
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    Divider()
-                    chatArea.frame(width: min(400, geo.size.width * 0.36))
                 }
             } else {
                 VStack(spacing: 0) {
-                    videoArea
-                    StreamDetails(streamer: current, room: room, isLive: isLive, compact: hSize == .compact)
-                    if isOffline {
-                        PastStreamsStrip(did: room?.state.streamer?.did ?? current.did)
-                        RecommendationsStrip(did: current.did)
+                    if chatOnly {
+                        onTVBar
+                    } else {
+                        videoArea
+                        StreamDetails(streamer: current, room: room, isLive: isLive, compact: hSize == .compact)
+                        offlineStrips
+                        Divider()
                     }
-                    Divider()
                     chatArea
                 }
             }
         }
         .navigationTitle(room?.state.streamer?.name ?? "@\(current.handle)")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(vSize == .compact ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(vSize == .compact && !chatOnly ? .hidden : .automatic, for: .navigationBar)
         // iPhone: the stream page uses the full height; Back returns to the tabs.
         .toolbar(hSize == .compact || vSize == .compact ? .hidden : .automatic, for: .tabBar)
         .toolbar { toolbar }
@@ -83,6 +93,8 @@ struct StreamScreen: View {
             if isOnTV, !watchHereToo { awaitingTVTeleport = true }
             teleportNode = room?.api.nodeURL ?? nodeURL
             teleportedTo = target
+            // The message being answered is in the chat we're leaving.
+            draft.replyTo = nil
         }
         .onChange(of: model.companion.nowPlaying?.streamer.did) { _, did in
             if did == current.did { awaitingTVTeleport = false }
@@ -184,6 +196,8 @@ struct StreamScreen: View {
         return tv == current.did || tv == room?.state.activeTeleport?.target
     }
     private var showsLocalVideo: Bool { !(isOnTV || awaitingTVTeleport) || watchHereToo }
+    /// The TV has the video and the viewer collapsed its box: chat fills the screen.
+    private var chatOnly: Bool { !showsLocalVideo && onTVCollapsed }
     private var isOffline: Bool { showsLocalVideo && (problem == .offline || problem == .ended) }
 
     /// Live if the node lists them or our player is playing; offline if the
@@ -220,17 +234,35 @@ struct StreamScreen: View {
                         .padding()
                 }
             } else {
-                OnTVPlaceholder(tvName: model.companion.connectedTVName ?? "your TV") { watchHereToo = true }
+                OnTVPlaceholder(tvName: tvName) { watchHereToo = true } collapse: { setCollapsed(true) }
             }
         }
         .aspectRatio(16 / 9, contentMode: vSize == .compact ? .fill : .fit)
         .frame(maxWidth: .infinity)
     }
 
+    private var tvName: String { model.companion.connectedTVName ?? "your TV" }
+
+    private var onTVBar: some View {
+        OnTVBar(tvName: tvName, viewers: room?.state.viewerCount, isEnded: room?.state.isEnded == true) { setCollapsed(false) }
+    }
+
+    private func setCollapsed(_ collapsed: Bool) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { onTVCollapsed = collapsed }
+    }
+
+    @ViewBuilder
+    private var offlineStrips: some View {
+        if isOffline {
+            PastStreamsStrip(did: room?.state.streamer?.did ?? current.did)
+            RecommendationsStrip(did: current.did)
+        }
+    }
+
     @ViewBuilder
     private var chatArea: some View {
         if let room {
-            ChatPanel(streamer: current, room: room)
+            ChatPanel(streamer: current, room: room, draft: $draft)
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -336,17 +368,54 @@ struct StreamDetails: View {
 private struct OnTVPlaceholder: View {
     let tvName: String
     let watchHere: () -> Void
+    let collapse: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: "appletv.fill").font(.largeTitle)
             Text("Playing on \(tvName)").font(.headline)
-            Button("Watch Here Too", action: watchHere)
-                .buttonStyle(.bordered)
-                .tint(.white)
+            HStack(spacing: 12) {
+                Button("Watch Here Too", action: watchHere)
+                Button("Chat Only", action: collapse)
+                    .accessibilityHint("Hides this box so chat fills the screen")
+            }
+            .buttonStyle(.bordered)
+            .tint(.white)
         }
         .foregroundStyle(.white)
         .padding()
+    }
+}
+
+/// The collapsed `OnTVPlaceholder`: one row above full-screen chat. Tap to expand.
+private struct OnTVBar: View {
+    let tvName: String
+    let viewers: Int?
+    let isEnded: Bool
+    let expand: () -> Void
+
+    var body: some View {
+        Button(action: expand) {
+            HStack(spacing: 8) {
+                Image(systemName: "appletv.fill").foregroundStyle(Brand.accent)
+                Text("Playing on \(tvName)").fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                if isEnded {
+                    Text("Ended").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                } else {
+                    LiveBadge(viewers: viewers)
+                }
+                Image(systemName: "chevron.down").fontWeight(.semibold).foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.horizontal)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Brand.accent.opacity(0.18))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows stream details and Watch Here Too")
     }
 }
 

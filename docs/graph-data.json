@@ -736,6 +736,160 @@
       "created_at": "2026-12-19T14:06:52.650629-08:00",
       "updated_at": "2026-12-19T14:06:52.650629-08:00",
       "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":95}"
+    },
+    {
+      "id": 68,
+      "change_id": "eebba9c6-f7bc-45db-ab41-7b07f53b8360",
+      "node_type": "outcome",
+      "title": "Addressed PR-Agent findings on PR #7: separate pixel buffer pools; pause-on-return is by design",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:08:29.590894-08:00",
+      "updated_at": "2026-12-19T14:08:29.590894-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"commit\":\"5845769\",\"confidence\":90}"
+    },
+    {
+      "id": 69,
+      "change_id": "daab9495-0cae-4c07-a003-e8fa51109100",
+      "node_type": "outcome",
+      "title": "PR #7 merged",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:11:46.104209-08:00",
+      "updated_at": "2026-12-19T14:11:46.104209-08:00",
+      "metadata_json": "{\"branch\":\"sesh/the-ios-app-doesn-t-do-pip\",\"confidence\":100}"
+    },
+    {
+      "id": 70,
+      "change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "node_type": "goal",
+      "title": "Multiview (quad-box) on Apple TV with companion control and per-stream chat",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:23:50.840515-08:00",
+      "updated_at": "2026-12-19T14:23:50.840515-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":90,\"prompt\":\"Can we ship a quad-box on the Apple TV so I can multiple streams and navigate between them to mute/unmute and maybe make on bigger and put the other on the bottom or top or I could have all four the same size, or push one full screen and then go back to the quad box? Phone app should handle all the second screen stuff and let us switch between chats too!\"}"
+    },
+    {
+      "id": 71,
+      "change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "node_type": "option",
+      "title": "Own multiview surface: AVPlayerLayer tiles driven by a pure MultiviewState; keep AVPlayerViewController for single stream",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.202357-08:00",
+      "updated_at": "2026-12-19T14:25:37.202357-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":85}"
+    },
+    {
+      "id": 72,
+      "change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "node_type": "option",
+      "title": "Several embedded AVPlayerViewControllers, one per tile",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.219481-08:00",
+      "updated_at": "2026-12-19T14:25:37.219481-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":40}"
+    },
+    {
+      "id": 73,
+      "change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "node_type": "decision",
+      "title": "Click-to-hear multiview with AVPlayerLayer tiles; Bryan chose click over sound-follows-highlight",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:25:37.249554-08:00",
+      "updated_at": "2026-12-19T14:25:37.249554-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":85}"
+    },
+    {
+      "id": 74,
+      "change_id": "a1173ae4-9a7e-43ac-a940-26ae49a87f44",
+      "node_type": "observation",
+      "title": "Independent spec review: 13 must-fix gaps (lineup states, handover, backgrounding, tile identity, drafts, lenient decode, measurable HW bar); all folded into spec",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:32:24.660488-08:00",
+      "updated_at": "2026-12-19T14:32:24.660488-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":90}"
+    },
+    {
+      "id": 75,
+      "change_id": "f3e992bb-ab39-46e0-80bc-2b6aada73000",
+      "node_type": "goal",
+      "title": "iOS: collapsible on-TV box for full-screen chat",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:33:38.478871-08:00",
+      "updated_at": "2026-12-19T14:33:38.478871-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90,\"prompt\":\"When playing a stream on the Apple TV and streamplace remote app is paired, make the box where the stream would be on the iOS app at the same time that says \\\"playing on Guest room\\\" with the \\\"Watch Here Too\\\" button dismissable or collapsible so one can just have a full screen chat\"}"
+    },
+    {
+      "id": 76,
+      "change_id": "61e38781-9c7a-4eaf-8c3d-c8d443979679",
+      "node_type": "option",
+      "title": "Dismiss the box entirely; restore from the toolbar menu",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:33:38.495204-08:00",
+      "updated_at": "2026-12-19T14:33:38.495204-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":50}"
+    },
+    {
+      "id": 77,
+      "change_id": "d59d9e3a-0852-4663-80bf-550cf8fc16bd",
+      "node_type": "option",
+      "title": "Collapse box and details to a slim tappable bar; remember the choice",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:33:38.511798-08:00",
+      "updated_at": "2026-12-19T14:33:38.511798-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90}"
+    },
+    {
+      "id": 78,
+      "change_id": "0cba8ce2-83cb-41a2-94d8-2bb328c283f5",
+      "node_type": "decision",
+      "title": "Collapse to a slim bar: keeps TV status and a visible way back",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:33:38.528526-08:00",
+      "updated_at": "2026-12-19T14:33:38.528526-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90}"
+    },
+    {
+      "id": 79,
+      "change_id": "d961edaa-d8dd-4765-bf84-8af21afe09df",
+      "node_type": "action",
+      "title": "Add chat-only mode to StreamScreen",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:33:38.544598-08:00",
+      "updated_at": "2026-12-19T14:33:38.544598-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90,\"files\":[\"Apps/Companion/StreamScreen.swift\"]}"
+    },
+    {
+      "id": 80,
+      "change_id": "17da01ea-bf0a-469f-8cba-cc638dc82a1a",
+      "node_type": "action",
+      "title": "Task 1: four-player hardware bench on Living Room TV",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:44:17.942059-08:00",
+      "updated_at": "2026-12-19T14:44:17.942059-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"confidence\":80}"
+    },
+    {
+      "id": 81,
+      "change_id": "871e8b49-fcf6-4b96-a988-850413621e04",
+      "node_type": "outcome",
+      "title": "Chat Only works on iPhone and iPad sims; review findings fixed (draft kept across layouts, no scroll fighting)",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T14:47:30.522931-08:00",
+      "updated_at": "2026-12-19T14:47:30.522931-08:00",
+      "metadata_json": "{\"branch\":\"sesh/when-playing-a-stream-on-the\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -1475,6 +1629,160 @@
       "weight": 1.0,
       "rationale": "verified",
       "created_at": "2026-12-19T14:06:52.658344-08:00"
+    },
+    {
+      "id": 68,
+      "from_node_id": 64,
+      "to_node_id": 68,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "eebba9c6-f7bc-45db-ab41-7b07f53b8360",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "review fixes",
+      "created_at": "2026-12-19T14:08:29.598411-08:00"
+    },
+    {
+      "id": 69,
+      "from_node_id": 64,
+      "to_node_id": 69,
+      "from_change_id": "50d70258-7c69-43bd-9630-471a2e76e6d1",
+      "to_change_id": "daab9495-0cae-4c07-a003-e8fa51109100",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "merged",
+      "created_at": "2026-12-19T14:11:46.111315-08:00"
+    },
+    {
+      "id": 70,
+      "from_node_id": 70,
+      "to_node_id": 71,
+      "from_change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "to_change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T14:25:37.226504-08:00"
+    },
+    {
+      "id": 71,
+      "from_node_id": 70,
+      "to_node_id": 72,
+      "from_change_id": "6530be55-f313-43c1-bfdb-3529aa5ba845",
+      "to_change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T14:25:37.233536-08:00"
+    },
+    {
+      "id": 72,
+      "from_node_id": 71,
+      "to_node_id": 73,
+      "from_change_id": "3a646ca1-5b18-4dfd-91b2-efa9b4216b8c",
+      "to_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen: full control of focus, layout and full screen without reloading",
+      "created_at": "2026-12-19T14:25:37.256499-08:00"
+    },
+    {
+      "id": 73,
+      "from_node_id": 72,
+      "to_node_id": 73,
+      "from_change_id": "d12deb74-eb62-425d-a005-76dcefc306a0",
+      "to_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: transport UI and focus fight per tile",
+      "created_at": "2026-12-19T14:25:37.263719-08:00"
+    },
+    {
+      "id": 74,
+      "from_node_id": 73,
+      "to_node_id": 74,
+      "from_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "to_change_id": "a1173ae4-9a7e-43ac-a940-26ae49a87f44",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "review of the chosen design",
+      "created_at": "2026-12-19T14:32:24.667284-08:00"
+    },
+    {
+      "id": 75,
+      "from_node_id": 75,
+      "to_node_id": 76,
+      "from_change_id": "f3e992bb-ab39-46e0-80bc-2b6aada73000",
+      "to_change_id": "61e38781-9c7a-4eaf-8c3d-c8d443979679",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-19T14:33:49.484445-08:00"
+    },
+    {
+      "id": 76,
+      "from_node_id": 75,
+      "to_node_id": 77,
+      "from_change_id": "f3e992bb-ab39-46e0-80bc-2b6aada73000",
+      "to_change_id": "d59d9e3a-0852-4663-80bf-550cf8fc16bd",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "option",
+      "created_at": "2026-12-19T14:33:49.491468-08:00"
+    },
+    {
+      "id": 77,
+      "from_node_id": 76,
+      "to_node_id": 78,
+      "from_change_id": "61e38781-9c7a-4eaf-8c3d-c8d443979679",
+      "to_change_id": "0cba8ce2-83cb-41a2-94d8-2bb328c283f5",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: no visible way back",
+      "created_at": "2026-12-19T14:33:49.498988-08:00"
+    },
+    {
+      "id": 78,
+      "from_node_id": 77,
+      "to_node_id": 78,
+      "from_change_id": "d59d9e3a-0852-4663-80bf-550cf8fc16bd",
+      "to_change_id": "0cba8ce2-83cb-41a2-94d8-2bb328c283f5",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen",
+      "created_at": "2026-12-19T14:33:49.505884-08:00"
+    },
+    {
+      "id": 79,
+      "from_node_id": 78,
+      "to_node_id": 79,
+      "from_change_id": "0cba8ce2-83cb-41a2-94d8-2bb328c283f5",
+      "to_change_id": "d961edaa-d8dd-4765-bf84-8af21afe09df",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implements",
+      "created_at": "2026-12-19T14:33:49.513190-08:00"
+    },
+    {
+      "id": 81,
+      "from_node_id": 73,
+      "to_node_id": 80,
+      "from_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "to_change_id": "17da01ea-bf0a-469f-8cba-cc638dc82a1a",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "gate before building",
+      "created_at": "2026-12-19T14:44:36.901569-08:00"
+    },
+    {
+      "id": 82,
+      "from_node_id": 79,
+      "to_node_id": 81,
+      "from_change_id": "d961edaa-d8dd-4765-bf84-8af21afe09df",
+      "to_change_id": "871e8b49-fcf6-4b96-a988-850413621e04",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "result",
+      "created_at": "2026-12-19T14:47:30.585333-08:00"
     }
   ]
 }
