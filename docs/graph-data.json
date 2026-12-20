@@ -1849,6 +1849,17 @@
       "weight": 1.0,
       "rationale": "Result",
       "created_at": "2026-12-19T16:16:21.890774-08:00"
+    },
+    {
+      "id": 85,
+      "from_node_id": 84,
+      "to_node_id": 85,
+      "from_change_id": "777e08ac-3696-43b9-bfdb-73f78b0938de",
+      "to_change_id": "88b5f3a7-21a3-4e77-932f-5b9db1736173",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Follow-up fix found while reviewing multiview chat",
+      "created_at": "2026-12-19T17:06:49.904456-08:00"
     }
   ]
 }

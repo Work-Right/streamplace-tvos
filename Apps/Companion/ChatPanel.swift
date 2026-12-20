@@ -295,7 +295,7 @@ struct ChatPanel: View {
                         .accessibilityIdentifier("messageText")
                         .submitLabel(.send)
                         .onSubmit(send)
-                        .onKeyPress(keys: [.return], phases: .down) { press in
+                        .onKeyPress(keys: [.return], phases: [.down, .repeat]) { press in
                             wantsNewLine = press.modifiers.contains(.shift)
                             return .ignored
                         }

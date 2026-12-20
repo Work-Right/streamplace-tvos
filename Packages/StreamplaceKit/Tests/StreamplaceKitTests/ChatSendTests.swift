@@ -119,6 +119,17 @@ struct ChatSendTests {
         #expect(second != nil && second?.rkey != first.rkey)
     }
 
+    @MainActor @Test func aRetryIsStillOneAfterLeavingThePage() throws {
+        let chats = MultiviewChats()
+        var draft = ChatDraft(text: "hi")
+        let firstTry = draft.startSending()
+        let first = try #require(firstTry)
+        draft.finishSending(succeeded: false)
+        chats.remember(draft, for: "did:plc:a")
+        var back = chats.draft(for: "did:plc:a")
+        #expect(back.startSending()?.rkey == first.rkey)
+    }
+
     @Test(arguments: [true, false]) func aFailedMessageLosesItsTiesToAChatThatWasLeft(leftWhileSending: Bool) throws {
         let parent = ChatMessage(uri: "at://a/b/c", cid: "c", author: Author(did: "did:plc:p", handle: "p.test"),
                                  record: ChatMessageRecord(text: "q", createdAt: "2026-01-01T00:00:00Z", streamer: "did:plc:a", facets: nil, reply: nil),
@@ -164,13 +175,14 @@ struct ChatSendTests {
     @Test(arguments: [
         ("hi", "hi\n", "hi"), ("hi there", "hi\n there", "hi there"), ("a\nb", "a\nb\n", "a\nb"),
         ("im", "I'm\n", "I'm"), ("teh", "the\n", "the"), ("", "\n", ""),
+        ("see you tomorro", "see you tomorrow\n", "see you tomorrow"), ("i like it alot", "i like it a lot\n", "i like it a lot"),
     ] as [(String, String, String)])
     func theSendKeyIsNotANewLine(old: String, new: String, sent: String) {
         #expect(ChatDraft.returnPressed(from: old, to: new) == sent)
     }
 
     @Test(arguments: [("hi", "hit"), ("hi\n", "hi"), ("", "a pasted\nnote\n"), ("so: ", "so: one\ntwo\n"), ("", "back\nagain"),
-                      ("code: ", "code: 42\n"), ("x4", "x42\n"), ("hello world", "other words\n")] as [(String, String)])
+                      ("code: ", "code: 42\n"), ("see", "see https://a.test\n"), ("hello world", "other words\n")] as [(String, String)])
     func otherEditsAreLeftAlone(old: String, new: String) {
         #expect(ChatDraft.returnPressed(from: old, to: new) == nil)
     }

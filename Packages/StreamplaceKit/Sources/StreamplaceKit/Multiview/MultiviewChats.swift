@@ -26,17 +26,31 @@ public struct ChatDraft: Equatable, Sendable {
             without.remove(at: i)
             if without == old { return old }
         }
-        guard let last = new.last, last.isNewline else { return nil }
+        guard new.last?.isNewline == true else { return nil }
         let text = String(new.dropLast())
-        func split(_ s: String) -> (Substring, Substring) {
-            let start = s.lastIndex(where: \.isWhitespace).map { s.index(after: $0) } ?? s.startIndex
-            return (s[..<start], s[start...])
-        }
-        let (before, typed) = split(old), (after, fixed) = split(text)
-        // Anything longer, or added to the word, was pasted.
-        guard before == after, !typed.isEmpty, !fixed.isEmpty, !fixed.hasPrefix(typed),
-              abs(fixed.count - typed.count) <= 2 else { return nil }
+        let wordStart = old.lastIndex(where: \.isWhitespace).map { old.index(after: $0) } ?? old.startIndex
+        let before = old[..<wordStart], typed = Array(old[wordStart...])
+        guard !typed.isEmpty, text.hasPrefix(before) else { return nil }
+        // More than a few letters changed: it was pasted.
+        let fixed = Array(text.dropFirst(before.count)), leeway = typed.count < 6 ? 2 : 3
+        guard !fixed.isEmpty, !fixed.contains(where: \.isNewline), abs(fixed.count - typed.count) <= leeway,
+              edits(typed, fixed) <= leeway else { return nil }
         return text
+    }
+
+    /// How many letters to add, remove or replace to get from one word to the other.
+    private static func edits(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for i in a.indices {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for j in b.indices {
+                let replaced = diagonal + (a[i] == b[j] ? 0 : 1)
+                diagonal = row[j + 1]
+                row[j + 1] = min(replaced, diagonal + 1, row[j] + 1)
+            }
+        }
+        return row[b.count]
     }
 
     private static func same(_ a: String, _ b: String) -> Bool {
@@ -76,8 +90,12 @@ public struct ChatDraft: Equatable, Sendable {
         leftChat = true
     }
 
-    /// What to take along to another chat or page: not what's already on its way.
-    var remainder: ChatDraft { ChatDraft(text: text, replyTo: replyTo) }
+    /// What to take along to another page for the same chat: not what's already on its way.
+    var remainder: ChatDraft {
+        var draft = ChatDraft(text: text, replyTo: replyTo)
+        draft.failed = failed
+        return draft
+    }
 
     public init(text: String = "", replyTo: ChatMessage? = nil) {
         self.text = text
