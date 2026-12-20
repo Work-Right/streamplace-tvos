@@ -170,5 +170,6 @@ For a full local atproto stack (PDS + PLC + test account), upstream has
 | both | `-place.stream.nodeURL <url>` | Override the node (what `--local` does) |
 | phone | `-SPOpenChat <did-or-handle>` | Open a chat directly |
 | phone | `-SPPairCode <code>` | Pair with the first TV discovered; add `-SPPairTV <name>` to choose which |
+| phone | `-SPFakeChat <results>` | Pretend to be signed in. Nothing is posted; sends go as listed, e.g. `fail,ok` |
 | phone | `-SPPlayOnTV <did>` | Once connected, ask the TV to play it |
 | both | `-SPFakeTeleport <did>` | Pretend the stream being opened starts a 20 s teleport to that DID |

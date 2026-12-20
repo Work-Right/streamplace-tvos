@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Build tvOS Streamplace app with iOS/iPadOS second-screen chat + test infra (#1)
 
 ### Fixed
+- iOS chat: a message is sent once, even if you retry or the reply is lost, and the keyboard's Send key sends instead of adding a line (#53)
 - PR #8 review: keep text typed mid-send, drop reply target on teleport (#50)
 - TV companion listener dies with DefunctConnection after the app is suspended (#36)
 - Segment decode failure shouldn't mark a stream B-frame-free (#35)

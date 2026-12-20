@@ -111,15 +111,17 @@ final class CompanionModel {
     }
 
     /// Sends a chat message as the signed-in user, showing it immediately.
-    func send(_ text: String, replyTo: ChatMessage?, in room: ChatRoom, to target: ProfileRef) async throws {
+    func send(_ message: ChatComposer.Outgoing, in room: ChatRoom, to target: ProfileRef) async throws {
+        #if DEBUG
+        if let fakeChat { return try await fakeChat.send(message, in: room) }
+        #endif
         guard let authClient, let me else { throw OAuthError.notSignedIn }
         // A handle-only target (from a deep link) must be resolved to a DID for the record:
         // a handle in `streamer` would be accepted by the PDS but never reach this chat.
         var streamerDID = target.did.hasPrefix("did:") ? target.did : room.state.streamer?.did
         if streamerDID == nil { streamerDID = try await api.resolveHandle(target.did) }
         guard let streamerDID, streamerDID.hasPrefix("did:") else { throw StreamplaceError.invalidResponse }
-        let optimistic = try await ChatComposer.send(text: text, streamerDID: streamerDID, replyTo: replyTo,
-                                                     as: me, client: authClient, api: api)
+        let optimistic = try await ChatComposer.send(message, streamerDID: streamerDID, as: me, client: authClient, api: api)
         room.insertLocal(optimistic)
     }
 
@@ -264,7 +266,39 @@ final class CompanionModel {
 
     // MARK: Account
 
-    var isSignedIn: Bool { authClient != nil }
+    var isSignedIn: Bool {
+        #if DEBUG
+        if fakeChat != nil { return true }
+        #endif
+        return authClient != nil
+    }
+
+    #if DEBUG
+    /// `-SPFakeChat <results>`: pretend to be signed in, and never post anything.
+    /// Sends take 2 seconds and go as listed, e.g. `fail,ok`; after that they work.
+    final class FakeChat {
+        private var results: [Substring]
+        private var count = 0
+
+        init?() {
+            guard let list = UserDefaults.standard.string(forKey: "SPFakeChat") else { return nil }
+            results = list.split(separator: ",")
+        }
+
+        @MainActor
+        func send(_ message: ChatComposer.Outgoing, in room: ChatRoom) async throws {
+            try await Task.sleep(for: .seconds(2))
+            if !results.isEmpty, results.removeFirst() == "fail" { throw URLError(.timedOut) }
+            count += 1
+            let record = try await ChatComposer.makeRecord(text: message.text, streamerDID: room.streamer, replyTo: message.replyTo) { _ in nil }
+            room.insertLocal(ChatMessage(uri: "at://did:key:fake/place.stream.chat.message/\(count)", cid: "fake\(count)",
+                                         author: Author(did: "did:key:fake", handle: "you.test"), record: record,
+                                         indexedAt: record.createdAt, replyTo: message.replyTo))
+        }
+    }
+
+    private let fakeChat = FakeChat()
+    #endif
 
     /// The node the user chose in Settings. Never taken from the TV.
     private(set) var signInNodeURL: URL = NodeSettings.current

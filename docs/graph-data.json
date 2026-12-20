@@ -912,6 +912,17 @@
       "created_at": "2026-12-19T15:55:51.182466-08:00",
       "updated_at": "2026-12-19T15:55:51.182466-08:00",
       "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"commit\":\"7e2ea86\",\"confidence\":90}"
+    },
+    {
+      "id": 84,
+      "change_id": "777e08ac-3696-43b9-bfdb-73f78b0938de",
+      "node_type": "outcome",
+      "title": "Multiview works on TV, iPhone and iPad; both 4K TVs play 4 live streams with 0 stalls, 0 dropped frames",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T16:16:16.698332-08:00",
+      "updated_at": "2026-12-19T16:16:16.698332-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"commit\":\"baffc5e\",\"confidence\":90}"
     }
   ],
   "edges": [
@@ -1805,6 +1816,28 @@
       "weight": 1.0,
       "rationale": "result",
       "created_at": "2026-12-19T14:47:30.585333-08:00"
+    },
+    {
+      "id": 83,
+      "from_node_id": 73,
+      "to_node_id": 83,
+      "from_change_id": "2548cbbb-97f4-4265-a9f4-32a6f3343f46",
+      "to_change_id": "7844ce4c-2680-456e-b53b-7dedd0b4a936",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Implementation",
+      "created_at": "2026-12-19T16:16:16.705838-08:00"
+    },
+    {
+      "id": 84,
+      "from_node_id": 83,
+      "to_node_id": 84,
+      "from_change_id": "7844ce4c-2680-456e-b53b-7dedd0b4a936",
+      "to_change_id": "777e08ac-3696-43b9-bfdb-73f78b0938de",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Result",
+      "created_at": "2026-12-19T16:16:21.890774-08:00"
     }
   ]
 }

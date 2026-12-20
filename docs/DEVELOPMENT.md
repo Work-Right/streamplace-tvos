@@ -179,6 +179,7 @@ Both apps read `UserDefaults` overrides in `DEBUG` builds (pass them via `script
 | Companion | `-SPTab tv\|account\|search` | Start on a specific tab |
 | Companion | `-SPPairCode <code>` | Pair with the first TV discovered on Bonjour |
 | Companion | `-SPPairTV <name>` | With `-SPPairCode`: only pair with the TV of this name. Use it when real TVs are on the network |
+| Companion | `-SPFakeChat <results>` | Pretend to be signed in, to try the chat box. Nothing is ever posted. Each send takes 2 seconds and goes as listed, e.g. `fail,ok`; after that they all work |
 | Companion | `-SPOpenTVChat YES` | With `-SPTab tv`: open the page for what the TV is playing |
 | Companion | `-SPPlayOnTV <did>` | Once connected, ask the TV to play that streamer |
 | Both | `-SPFakeTeleport <did>` | Pretend the first stream opened starts a 20-second teleport to that DID (with `-SPAutoplay` / `-SPOpenChat`); exercises the countdown banner and channel switch without a streamer account |
@@ -257,6 +258,8 @@ xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
 ```
 
 `MultiviewFromPhoneTests` controls a TV from the phone app, and skips without one. First pair the two simulators, then start the TV with four live streams (`-SPMultiview <did,did,did,did>`), then run the same command with `-scheme StreamplaceCompanion` and an iOS simulator. CI compiles the apps but doesn't run the UI tests.
+
+`ChatComposerTests` (same scheme, iOS simulator) covers sending a message: it leaves the box at once, posts once, and comes back if it fails. It uses `-SPFakeChat`, so it needs no TV, account or network.
 
 #### Measuring multiview on an Apple TV
 

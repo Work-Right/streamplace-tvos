@@ -6,15 +6,52 @@ import Observation
 public struct ChatDraft: Equatable, Sendable {
     public var text = ""
     public var replyTo: ChatMessage?
-    /// What's being sent right now. It's still in `text` until that succeeds.
-    public var sending: String?
+    /// The message on its way. It leaves `text` right away, so it can't be sent
+    /// again, and comes back if it fails.
+    public private(set) var sending: ChatComposer.Outgoing?
+    /// The last message that failed, to be retried as the same message.
+    private var failed: ChatComposer.Outgoing?
 
-    /// What to take along to another chat or page: not what's already on its way,
-    /// which would otherwise sit there ready to be sent twice.
-    var remainder: ChatDraft {
-        guard let sending, text.hasPrefix(sending) else { return ChatDraft(text: text, replyTo: replyTo) }
-        return ChatDraft(text: String(text.dropFirst(sending.count)))
+    /// A growing text box turns the keyboard's Send key into a new line. If
+    /// that's what just happened, the text without it; nil for any other edit.
+    /// Autocorrect can fix the last word in the same step, hence the leeway.
+    public static func returnPressed(from old: String, to new: String) -> String? {
+        for i in new.indices where new[i].isNewline {
+            var without = new
+            without.remove(at: i)
+            if without == old { return old }
+        }
+        guard let last = new.last, last.isNewline, old.last?.isNewline != true,
+              new.filter(\.isNewline).count == old.filter(\.isNewline).count + 1,
+              !old.isEmpty, abs(new.count - old.count) <= 3 else { return nil }
+        return String(new.dropLast())
     }
+
+    /// Takes the message out of the composer. Nil if there's nothing to send or
+    /// one is still on its way.
+    public mutating func startSending() -> ChatComposer.Outgoing? {
+        guard sending == nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let retry = failed.flatMap { $0.text == text && $0.replyTo?.uri == replyTo?.uri ? $0 : nil }
+        let message = retry ?? ChatComposer.Outgoing(text: text, replyTo: replyTo)
+        sending = message
+        failed = nil
+        text = ""
+        replyTo = nil
+        return message
+    }
+
+    /// The message was posted, or wasn't and goes back in front of anything typed since.
+    public mutating func finishSending(succeeded: Bool) {
+        guard let message = sending else { return }
+        sending = nil
+        guard !succeeded else { return }
+        failed = message
+        text = text.isEmpty ? message.text : message.text + " " + text
+        if replyTo == nil { replyTo = message.replyTo }
+    }
+
+    /// What to take along to another chat or page: not what's already on its way.
+    var remainder: ChatDraft { ChatDraft(text: text, replyTo: replyTo) }
 
     public init(text: String = "", replyTo: ChatMessage? = nil) {
         self.text = text

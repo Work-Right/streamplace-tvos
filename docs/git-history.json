@@ -1,5 +1,13 @@
 [
   {
+    "hash": "baffc5e3b02396691850532644c910b7f9c91e2c",
+    "short_hash": "baffc5e",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T16:16:04-08:00",
+    "message": "docs: record multiview measurements on both Apple TVs\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 3
+  },
+  {
     "hash": "7e2ea86a40ec3ded92910f71f06e36d62256d1e2",
     "short_hash": "7e2ea86",
     "author": "Bryan Guffey",
