@@ -934,6 +934,72 @@
       "created_at": "2026-12-19T17:00:41.742276-08:00",
       "updated_at": "2026-12-19T17:00:41.742276-08:00",
       "metadata_json": "{\"branch\":\"fix/chat-double-send\",\"commit\":\"3a0cbc4\",\"confidence\":90}"
+    },
+    {
+      "id": 86,
+      "change_id": "c6e6ea9b-a01d-4860-8335-7cce1301e861",
+      "node_type": "outcome",
+      "title": "Double-send fix merged (PR #10) and installed on both Apple TVs and the iPhone",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:17:33.206758-08:00",
+      "updated_at": "2026-12-19T17:17:33.206758-08:00",
+      "metadata_json": "{\"branch\":\"fix/chat-double-send\",\"confidence\":85}"
+    },
+    {
+      "id": 87,
+      "change_id": "786259a3-0eaa-43b7-a810-c1330a65d820",
+      "node_type": "goal",
+      "title": "Cross-app PiP on tvOS with captions",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:29:24.786828-08:00",
+      "updated_at": "2026-12-19T17:29:24.786828-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":90,\"prompt\":\"Okay, here's what we're gonna do. We want to ship cross-app PIP for tvOS so we can watch some shows and have a streamplace stream in a corner with captions (if we can do live captioning on the tvOS side, if not that's okay, because streamplace is shipping server side captions soon)\"}"
+    },
+    {
+      "id": 88,
+      "change_id": "9d3b7473-d583-45a9-968f-910eaee6440b",
+      "node_type": "option",
+      "title": "Standard AVPlayerViewController PiP, native HLS subtitles enlarged via textStyleRules",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:51:28.433567-08:00",
+      "updated_at": "2026-12-19T17:51:28.433567-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":90}"
+    },
+    {
+      "id": 89,
+      "change_id": "b4d0be1a-b235-4e4e-bf21-1b0aba89349c",
+      "node_type": "option",
+      "title": "Draw captions on frames, sample-buffer PiP",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:51:28.459756-08:00",
+      "updated_at": "2026-12-19T17:51:28.459756-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":5}"
+    },
+    {
+      "id": 90,
+      "change_id": "5de6bd1e-bdd1-4581-aae1-72e09904ad5c",
+      "node_type": "option",
+      "title": "On-device captions: SpeechTranscriber -> injected WebVTT rendition",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:51:28.484959-08:00",
+      "updated_at": "2026-12-19T17:51:28.484959-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":75}"
+    },
+    {
+      "id": 91,
+      "change_id": "70c4e811-17f0-43e1-abcc-690f8abcee36",
+      "node_type": "observation",
+      "title": "tvOS rejects sample-buffer PiP; native subtitles do render in PiP; on-device speech on AppleTV14,1 (40x real time, background OK), not on AppleTV11,1",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T17:51:28.508178-08:00",
+      "updated_at": "2026-12-19T17:51:28.508178-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":95}"
     }
   ],
   "edges": [
@@ -1860,6 +1926,61 @@
       "weight": 1.0,
       "rationale": "Follow-up fix found while reviewing multiview chat",
       "created_at": "2026-12-19T17:06:49.904456-08:00"
+    },
+    {
+      "id": 86,
+      "from_node_id": 85,
+      "to_node_id": 86,
+      "from_change_id": "88b5f3a7-21a3-4e77-932f-5b9db1736173",
+      "to_change_id": "c6e6ea9b-a01d-4860-8335-7cce1301e861",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "Shipped",
+      "created_at": "2026-12-19T17:17:33.216527-08:00"
+    },
+    {
+      "id": 87,
+      "from_node_id": 87,
+      "to_node_id": 88,
+      "from_change_id": "786259a3-0eaa-43b7-a810-c1330a65d820",
+      "to_change_id": "9d3b7473-d583-45a9-968f-910eaee6440b",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T17:51:28.442017-08:00"
+    },
+    {
+      "id": 88,
+      "from_node_id": 87,
+      "to_node_id": 89,
+      "from_change_id": "786259a3-0eaa-43b7-a810-c1330a65d820",
+      "to_change_id": "b4d0be1a-b235-4e4e-bf21-1b0aba89349c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T17:51:28.468543-08:00"
+    },
+    {
+      "id": 89,
+      "from_node_id": 87,
+      "to_node_id": 90,
+      "from_change_id": "786259a3-0eaa-43b7-a810-c1330a65d820",
+      "to_change_id": "5de6bd1e-bdd1-4581-aae1-72e09904ad5c",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "possible approach",
+      "created_at": "2026-12-19T17:51:28.492832-08:00"
+    },
+    {
+      "id": 90,
+      "from_node_id": 87,
+      "to_node_id": 91,
+      "from_change_id": "786259a3-0eaa-43b7-a810-c1330a65d820",
+      "to_change_id": "70c4e811-17f0-43e1-abcc-690f8abcee36",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "hardware test results",
+      "created_at": "2026-12-19T17:51:28.516269-08:00"
     }
   ]
 }
