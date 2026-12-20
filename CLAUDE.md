@@ -158,6 +158,8 @@ chat and remote control. See `README.md`.
 - Multiview (ADR 0005): rules, geometry and messages in the kit's `Multiview/`;
   `TVAppModel` owns the players (`StreamSession`); the phone's map and chat
   switcher are in `Apps/Companion/MultiviewRemote.swift`.
+- Picture in Picture on tvOS (ADR 0006): `Apps/TV/PictureInPicture.swift` and
+  `TVAppModel`'s `.pictureInPicture` mode. Needs a real Apple TV to test.
 - `project.yml` is the xcodegen spec; the `.xcodeproj` is generated and gitignored.
 - `infra/node.sh` runs a local Streamplace node in Docker.
 - Upstream source for reference: `Work-Right/streamplace` (fork), cloned at

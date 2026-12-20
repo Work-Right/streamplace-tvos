@@ -56,8 +56,16 @@ final class CompanionModel {
         companion.send(.setChatOverlay(visible: visible))
     }
 
-    func stopTV() {
-        companion.send(.stop)
+    /// Set while asking whether to stop a stream that's over another app on the TV.
+    var isConfirmingStopTV = false
+
+    func stopTV(confirmed: Bool = false) {
+        // Stopping then suspends the TV app, and nothing here can wake it.
+        if !confirmed, companion.nowPlaying?.overAnotherApp == true {
+            isConfirmingStopTV = true
+        } else {
+            companion.send(.stop)
+        }
     }
 
     func multiview(_ command: MultiviewCommand) {

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Security: don't adopt TV-advertised node for sign-in (#8)
 
 ### Added
+- TV: Picture in Picture over other apps, with the phone as its remote and captions turned on and enlarged when the stream has them (#54)
 - TV + iOS: multiview. Watch up to four streams at once, choose which you hear, resize or go full screen, and control it and switch chats from the phone (#48)
 - TV + iOS: follow a streamer's teleport (countdown banner, auto-switch to the target, arrival notice in chat) (#45)
 - iOS: Appearance setting (System / Light / Dark) (#37)

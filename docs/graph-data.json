@@ -1011,6 +1011,17 @@
       "created_at": "2026-12-19T18:08:57.216233-08:00",
       "updated_at": "2026-12-19T18:08:57.216233-08:00",
       "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":92}"
+    },
+    {
+      "id": 93,
+      "change_id": "2039e545-0e30-4274-94ce-5fca99956cb5",
+      "node_type": "action",
+      "title": "Implemented tvOS PiP mode, captions in PiP, shared teleport waiting",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T18:12:41.941679-08:00",
+      "updated_at": "2026-12-19T18:12:41.941679-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"commit\":\"7146e47\",\"confidence\":88}"
     }
   ],
   "edges": [
@@ -2014,6 +2025,17 @@
       "weight": 1.0,
       "rationale": "rejected: tvOS refuses sample-buffer PiP",
       "created_at": "2026-12-19T18:08:57.230209-08:00"
+    },
+    {
+      "id": 93,
+      "from_node_id": 92,
+      "to_node_id": 93,
+      "from_change_id": "e1e569f1-d402-4f87-8007-ff5a278242de",
+      "to_change_id": "2039e545-0e30-4274-94ce-5fca99956cb5",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "implementation",
+      "created_at": "2026-12-19T18:12:41.950488-08:00"
     }
   ]
 }

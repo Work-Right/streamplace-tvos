@@ -135,9 +135,13 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
         /// DID of the streamer whose teleport left this as the only stream of a
         /// multiview, so a phone in their chat can bring the viewer's words along.
         public let movedFrom: String?
+        /// The stream is in Picture in Picture over another app. Stopping it
+        /// then suspends the TV app, which ends this link. Nil from older builds.
+        public let overAnotherApp: Bool?
 
         public init(streamer: ProfileRef, title: String, nodeURL: URL, chatOverlayVisible: Bool,
-                    multiview: MultiviewSnapshot? = nil, multiviewFull: Bool? = nil, movedFrom: String? = nil) {
+                    multiview: MultiviewSnapshot? = nil, multiviewFull: Bool? = nil, movedFrom: String? = nil,
+                    overAnotherApp: Bool? = nil) {
             self.streamer = streamer
             self.title = title
             self.nodeURL = nodeURL
@@ -145,6 +149,7 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
             self.multiview = multiview
             self.multiviewFull = multiviewFull
             self.movedFrom = movedFrom
+            self.overAnotherApp = overAnotherApp
         }
 
         public init(from decoder: Decoder) throws {
@@ -158,6 +163,7 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
             multiview = snapshot?.sanitized()
             multiviewFull = (try? c.decodeIfPresent(Bool.self, forKey: .multiviewFull)) ?? nil
             movedFrom = (try? c.decodeIfPresent(String.self, forKey: .movedFrom)) ?? nil
+            overAnotherApp = (try? c.decodeIfPresent(Bool.self, forKey: .overAnotherApp)) ?? nil
         }
 
         /// Whether the TV has room to show one more stream beside this.

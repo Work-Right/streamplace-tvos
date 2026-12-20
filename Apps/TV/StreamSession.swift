@@ -64,8 +64,10 @@ final class StreamSession: Identifiable {
 
     private var videoURL: URL {
         #if DEBUG
-        // `-SPVideoURL <m3u8>` plays that instead, e.g. a sample with subtitles.
-        if let url = UserDefaults.standard.string(forKey: "SPVideoURL").flatMap(URL.init) { return url }
+        // `-SPVideoURL <m3u8>` plays that for the `-SPAutoplay` stream, e.g. a sample with subtitles.
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: "SPAutoplay") == streamer.did,
+           let url = defaults.string(forKey: "SPVideoURL").flatMap(URL.init) { return url }
         #endif
         return api.hlsURL(streamer: streamer.did)
     }

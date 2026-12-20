@@ -84,6 +84,7 @@ final class TVAppModel {
         isBackground = false
         if !isPictureInPicture { Self.setAudio(mixing: false) }
         companion.start()
+        if isPictureInPicture { publishNowPlaying() }
         startAutoRefresh()
         if suspended {
             suspended = false
@@ -107,7 +108,7 @@ final class TVAppModel {
         refreshTask?.cancel()
         refreshTask = nil
         // Picture in Picture keeps the app running, and the phone is its remote.
-        if isPictureInPicture { return }
+        if isPictureInPicture { return publishNowPlaying() }
         // Sockets don't survive suspension on tvOS; close cleanly and reopen on resume.
         companion.stop()
         // Several video layers can't play in the background; they reload live on resume.
@@ -218,7 +219,10 @@ final class TVAppModel {
         stopWaitingToTeleport()
         publishNowPlaying()
         // Nothing keeps the app running now; `start()` puts both back.
-        if isBackground { companion.stop() } else if wasPictureInPicture { Self.setAudio(mixing: false) }
+        if isBackground {
+            companion.stop()
+            releaseAudio()
+        } else if wasPictureInPicture { Self.setAudio(mixing: false) }
     }
 
     func setChatOverlay(_ visible: Bool) {
@@ -307,6 +311,17 @@ final class TVAppModel {
     private func stopWaitingToTeleport() {
         pipTeleport?.task.cancel()
         pipTeleport = nil
+    }
+
+    /// Tells the other app we're done with the sound, so its show carries on.
+    private func releaseAudio() {
+        let task = UIApplication.shared.beginBackgroundTask()
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        } catch {
+            print("Couldn't release audio: \(error.localizedDescription)")
+        }
+        UIApplication.shared.endBackgroundTask(task)
     }
 
     /// Mixing lets a stream in Picture in Picture load, switch and stop without
@@ -481,7 +496,8 @@ final class TVAppModel {
             companion.publish(nil)
         case .single(let session), .pictureInPicture(let session):
             companion.publish(.init(streamer: session.streamer, title: session.title, nodeURL: nodeURL,
-                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom))
+                                    chatOverlayVisible: chatOverlayVisible, multiviewFull: !hasRoomForAnother, movedFrom: teleportedFrom,
+                                    overAnotherApp: isPictureInPicture && isBackground))
         case .multiview:
             let snapshot = MultiviewSnapshot(state: lineup, chatVisible: multiviewChatVisible) { tile in
                 let session = sessions[tile.id]

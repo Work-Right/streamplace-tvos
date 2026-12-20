@@ -31,7 +31,7 @@ your atproto account, and works as a remote.
 | `scripts/` | `sim.sh` (build and run in simulators or on devices), `make-icons.py` (icon assets), `install-hooks.sh`. |
 | `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, and local node workflows. |
 | `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
-| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS, [0005](docs/decisions/0005-multiview.md) multiview. |
+| `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS, [0005](docs/decisions/0005-multiview.md) multiview, [0006](docs/decisions/0006-tvos-picture-in-picture.md) Picture in Picture on Apple TV. |
 
 ## Requirements
 
@@ -94,6 +94,17 @@ Apple TV 4K).
   **Watch Multiview**.
 - **Phone:** the Apple TV tab shows the TV's screen in miniature. Tap a stream
   to hear it, hold it for more, and switch between the streams' chats below.
+
+## Picture in Picture on Apple TV
+
+Press the Picture in Picture button in the player's controls, then go Home and
+open another app. The stream stays in the corner, silent while a show plays.
+
+- **Captions** turn on by themselves in the small window, if the stream has any.
+- **Phone:** stays connected as the remote. Play another stream to switch the
+  window to it. Stop closes the window, and then you need to open Streamplace on
+  the TV to start again.
+- **Multiview** doesn't have Picture in Picture.
 
 ## Test
 
@@ -166,10 +177,11 @@ For a full local atproto stack (PDS + PLC + test account), upstream has
 | TV | `-SPFakeTeleportTile <n>` | With `-SPMultiview` and `-SPFakeTeleport`: which tile gets the pretend teleport |
 | TV | `-SPMultiviewBench <did,did,…>` | Stress test: play these at once and print frame rate, stalls and dropped frames |
 | TV | `-SPAutoplay <did-or-handle>` | Start playing immediately |
+| TV | `-SPVideoURL <m3u8>` | Play this in place of the `-SPAutoplay` stream, e.g. a sample with subtitles |
 | TV | `-SPShowPairing YES` | Open the pairing screen |
 | both | `-place.stream.nodeURL <url>` | Override the node (what `--local` does) |
 | phone | `-SPOpenChat <did-or-handle>` | Open a chat directly |
 | phone | `-SPPairCode <code>` | Pair with the first TV discovered; add `-SPPairTV <name>` to choose which |
 | phone | `-SPFakeChat <results>` | Pretend to be signed in. Nothing is posted; sends go as listed, e.g. `fail,ok` |
 | phone | `-SPPlayOnTV <did>` | Once connected, ask the TV to play it |
-| both | `-SPFakeTeleport <did>` | Pretend the stream being opened starts a 20 s teleport to that DID |
+| both | `-SPFakeTeleport <did>` | Pretend the stream being opened starts a 20 s teleport to that DID; `-SPFakeTeleportSeconds <n>` changes the wait |

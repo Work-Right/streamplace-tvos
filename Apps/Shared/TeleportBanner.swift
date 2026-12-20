@@ -148,14 +148,15 @@ private struct HazardStripes: View {
 
 extension ChatRoom {
     /// `-SPFakeTeleport <did>`: pretend this stream's streamer started a
-    /// 20-second teleport to that DID (simulator testing). Used once per launch:
+    /// teleport to that DID, in 20 seconds or `-SPFakeTeleportSeconds`. Used once per launch:
     /// launch arguments can't be removed from UserDefaults, so a flag tracks it.
     func simulateTeleportIfRequested() {
         guard !fakeTeleportUsed, let target = UserDefaults.standard.string(forKey: "SPFakeTeleport"),
               target.hasPrefix("did:") else { return }
         fakeTeleportUsed = true
+        let seconds = UserDefaults.standard.double(forKey: "SPFakeTeleportSeconds")
         simulate(.teleport(Teleport(uri: "at://\(streamer)/place.stream.live.teleport/debug", cid: "debug",
-                                    target: target, startsAt: Date().addingTimeInterval(20))))
+                                    target: target, startsAt: Date().addingTimeInterval(seconds > 0 ? seconds : 20))))
     }
 }
 #endif

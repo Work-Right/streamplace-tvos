@@ -173,6 +173,7 @@ Both apps read `UserDefaults` overrides in `DEBUG` builds (pass them via `script
 | TV | `-SPFakeTeleportTile <n>` | With `-SPMultiview` and `-SPFakeTeleport`: which tile gets the pretend teleport |
 | TV | `-SPMultiviewBench <did,did,…>` | Stress test: play these at once and print frame rate, stalls and dropped frames |
 | TV | `-SPAutoplay <did-or-handle>` | Start playing the streamer immediately on launch |
+| TV | `-SPVideoURL <m3u8>` | Play this in place of the `-SPAutoplay` stream, e.g. a sample with subtitles. It applies every time that stream is opened until the app quits |
 | TV | `-SPShowPairing YES` | Open the pairing sheet on launch |
 | Both | `-place.stream.nodeURL <url>` | Override the Streamplace server URL |
 | Companion | `-SPOpenChat <did-or-handle>` | Open a stream's page/chat directly |
@@ -182,7 +183,7 @@ Both apps read `UserDefaults` overrides in `DEBUG` builds (pass them via `script
 | Companion | `-SPFakeChat <results>` | Pretend to be signed in, to try the chat box. Nothing is ever posted. Each send takes 2 seconds and goes as listed, e.g. `fail,ok`; after that they all work |
 | Companion | `-SPOpenTVChat YES` | With `-SPTab tv`: open the page for what the TV is playing |
 | Companion | `-SPPlayOnTV <did>` | Once connected, ask the TV to play that streamer |
-| Both | `-SPFakeTeleport <did>` | Pretend the first stream opened starts a 20-second teleport to that DID (with `-SPAutoplay` / `-SPOpenChat`); exercises the countdown banner and channel switch without a streamer account |
+| Both | `-SPFakeTeleport <did>` | Pretend the first stream opened starts a 20-second teleport to that DID (with `-SPAutoplay` / `-SPOpenChat`); exercises the countdown banner and channel switch without a streamer account. `-SPFakeTeleportSeconds <n>` changes the wait |
 
 ---
 
@@ -270,6 +271,24 @@ xcrun devicectl device process launch --device <udid> --terminate-existing --con
 
 It prints `BENCH` lines every 10 seconds. To pass, each stream needs at most 1 stall and under 1% dropped frames over 10 minutes, with no decoding errors or serious heat. When the streams come from your Mac, keep the Mac idle: a busy encoder looks like a stall on the TV. Set the model's limit in `TVModel.tileLimit`.
 
+#### Checking Picture in Picture on an Apple TV
+
+The simulator doesn't support it. No live stream may have captions, so use Apple's sample:
+
+```sh
+xcrun devicectl device process launch --device <udid> --terminate-existing --console \
+  <tv-bundle-id> -- -SPAutoplay <did> -SPFakeTeleport <did> -SPFakeTeleportSeconds 75 \
+  -SPVideoURL https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+```
+
+Start PiP, play a show in another app, and check:
+
+- captions turn on and are readable from the sofa;
+- the window follows the teleport;
+- a paired phone can switch the stream, and warns before Stop;
+- the window's full-screen button brings the same stream back without reloading;
+- the show never pauses, including when the window switches or closes.
+
 ### 6.2 Building from the CLI without launching
 
 You can reproduce the exact CI build locally:
@@ -300,7 +319,7 @@ Requires `rsvg-convert` (`brew install librsvg`).
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
 - Stage files explicitly by name (`git add path/to/file`) rather than `git add -A` or `git add .`.
 - Keep `Packages/StreamplaceKit` dependency-free and clean under Swift 6 strict concurrency (`SWIFT_STRICT_CONCURRENCY: complete`).
-- Before modifying companion pairing/auth or WebRTC playback, read [ADR 0003](decisions/0003-companion-protocol.md) and [ADR 0004](decisions/0004-webrtc-playback-on-ios.md). For multiview, read [ADR 0005](decisions/0005-multiview.md).
+- Before modifying companion pairing/auth or WebRTC playback, read [ADR 0003](decisions/0003-companion-protocol.md) and [ADR 0004](decisions/0004-webrtc-playback-on-ios.md). For multiview, read [ADR 0005](decisions/0005-multiview.md), and for Picture in Picture on Apple TV, [ADR 0006](decisions/0006-tvos-picture-in-picture.md).
 
 ---
 

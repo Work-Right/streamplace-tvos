@@ -56,6 +56,12 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .alert("Stop the stream on your TV?", isPresented: Bindable(model).isConfirmingStopTV) {
+            Button("Stop", role: .destructive) { model.stopTV(confirmed: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This closes the small window and disconnects this device. To watch again, open Streamplace on your TV.")
+        }
         .onChange(of: model.companion.nowPlaying) { _, _ in model.syncTVChats() }
         // The TV's server can change while we're connected.
         .onChange(of: model.companion.nowPlaying?.nodeURL) { _, url in
