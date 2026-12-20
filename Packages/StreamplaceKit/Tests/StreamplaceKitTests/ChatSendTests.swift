@@ -108,6 +108,52 @@ struct ChatSendTests {
         #expect(second != nil && second?.rkey != first.rkey)
     }
 
+    @Test func wordsTypedAgainAfterDeletingAFailedMessageAreANewMessage() throws {
+        var draft = ChatDraft(text: "lol")
+        let firstTry = draft.startSending()
+        let first = try #require(firstTry)
+        draft.finishSending(succeeded: false)
+        draft.text = ""
+        draft.text = "lol"
+        let second = draft.startSending()
+        #expect(second != nil && second?.rkey != first.rkey)
+    }
+
+    @Test(arguments: [true, false]) func aFailedMessageLosesItsTiesToAChatThatWasLeft(leftWhileSending: Bool) throws {
+        let parent = ChatMessage(uri: "at://a/b/c", cid: "c", author: Author(did: "did:plc:p", handle: "p.test"),
+                                 record: ChatMessageRecord(text: "q", createdAt: "2026-01-01T00:00:00Z", streamer: "did:plc:a", facets: nil, reply: nil),
+                                 indexedAt: "2026-01-01T00:00:00Z")
+        var draft = ChatDraft(text: "gg", replyTo: parent)
+        let firstTry = draft.startSending()
+        let first = try #require(firstTry)
+        if leftWhileSending { draft.leaveChat() }
+        draft.finishSending(succeeded: false)
+        if !leftWhileSending { draft.leaveChat() }
+        #expect(draft.text == "gg" && draft.replyTo == nil)
+        let second = draft.startSending()
+        #expect(second != nil && second?.rkey != first.rkey)
+    }
+
+    @Test func aRetryIsDatedWhenItIsSent() async throws {
+        let message = ChatComposer.Outgoing(text: "hi")
+        try await Task.sleep(for: .milliseconds(1100))
+        let before = Date()
+        let sent = try await send(message, to: Server(failing: 0, saves: false))
+        #expect(sent.sortDate >= before.addingTimeInterval(-0.01))
+    }
+
+    @MainActor @Test func theNodesCopyOfAMessageWins() {
+        let room = ChatRoom(streamer: "did:plc:s", api: StreamplaceAPI(nodeURL: Self.node))
+        func copy(_ cid: String) -> ChatMessage {
+            ChatMessage(uri: "at://a/b/c", cid: cid, author: Author(did: Self.me, handle: "me.test"),
+                        record: ChatMessageRecord(text: "hi", createdAt: "2026-01-01T00:00:00Z", streamer: "did:plc:s", facets: nil, reply: nil),
+                        indexedAt: "2026-01-01T00:00:00Z")
+        }
+        room.insertLocal(copy("node"))
+        room.insertLocal(copy("local"))
+        #expect(room.messages.map(\.cid) == ["node"])
+    }
+
     @Test func recordKeysAreValidTIDsInOrder() {
         let a = ChatComposer.makeTID(Date(timeIntervalSince1970: 1_700_000_000))
         let b = ChatComposer.makeTID(Date(timeIntervalSince1970: 1_700_000_001))
@@ -123,7 +169,8 @@ struct ChatSendTests {
         #expect(ChatDraft.returnPressed(from: old, to: new) == sent)
     }
 
-    @Test(arguments: [("hi", "hit"), ("hi\n", "hi"), ("", "a pasted\nnote\n"), ("so: ", "so: one\ntwo\n"), ("", "back\nagain")] as [(String, String)])
+    @Test(arguments: [("hi", "hit"), ("hi\n", "hi"), ("", "a pasted\nnote\n"), ("so: ", "so: one\ntwo\n"), ("", "back\nagain"),
+                      ("code: ", "code: 42\n"), ("x4", "x42\n"), ("hello world", "other words\n")] as [(String, String)])
     func otherEditsAreLeftAlone(old: String, new: String) {
         #expect(ChatDraft.returnPressed(from: old, to: new) == nil)
     }

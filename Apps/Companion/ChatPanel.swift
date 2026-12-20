@@ -24,6 +24,8 @@ struct ChatPanel: View {
     /// Messages that arrived while the reader was scrolled up.
     @State private var unseen = 0
     @FocusState private var composerFocused: Bool
+    /// Shift+Return was just pressed on a hardware keyboard: the next new line is meant.
+    @State private var wantsNewLine = false
 
     var body: some View {
         messages(room)
@@ -293,8 +295,13 @@ struct ChatPanel: View {
                         .accessibilityIdentifier("messageText")
                         .submitLabel(.send)
                         .onSubmit(send)
+                        .onKeyPress(keys: [.return], phases: .down) { press in
+                            wantsNewLine = press.modifiers.contains(.shift)
+                            return .ignored
+                        }
                         .onChange(of: draft.text) { old, new in
-                            guard composerFocused, let text = ChatDraft.returnPressed(from: old, to: new) else { return }
+                            defer { wantsNewLine = false }
+                            guard composerFocused, !wantsNewLine, let text = ChatDraft.returnPressed(from: old, to: new) else { return }
                             draft.text = text
                             send()
                         }

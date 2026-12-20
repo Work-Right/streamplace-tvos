@@ -1,5 +1,13 @@
 [
   {
+    "hash": "3a0cbc4d90e0c1a3711571bc5d900c8199bc7c78",
+    "short_hash": "3a0cbc4",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T16:57:46-08:00",
+    "message": "fix: send each chat message once\n\nThe message leaves the box on Send and comes back only if it fails. Each one\ngets its record key on the phone, so a retry can't post a second copy, and a\nlost reply is checked against the server before showing an error.\n\nThe keyboard's Send key now sends; it used to add a new line.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 14
+  },
+  {
     "hash": "baffc5e3b02396691850532644c910b7f9c91e2c",
     "short_hash": "baffc5e",
     "author": "Bryan Guffey",
