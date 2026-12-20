@@ -23,13 +23,25 @@ public struct CaptionTrack: Sendable, Hashable {
         let usable = subtitles.isEmpty ? tracks.indices.filter { !tracks[$0].isForcedOnly } : subtitles
         for wanted in languages {
             if let exact = usable.first(where: { tracks[$0].language?.lowercased() == wanted.lowercased() }) { return exact }
-            let base = baseLanguage(wanted)
-            if let close = usable.first(where: { tracks[$0].language.map(baseLanguage) == base }) { return close }
+            let target = Written(wanted)
+            let close = usable.filter { tracks[$0].language.map { Written($0).language == target.language } ?? false }
+            // Traditional and Simplified Chinese are both "zh", but not the same to read.
+            if let sameScript = close.first(where: { tracks[$0].language.map { Written($0) == target } ?? false }) { return sameScript }
+            if let first = close.first { return first }
         }
         return usable.first
     }
 
-    private static func baseLanguage(_ tag: String) -> String {
-        Locale.Language(identifier: tag).languageCode?.identifier ?? tag.lowercased()
+    /// A language and the script it's written in, with the script filled in
+    /// when the tag only implies it ("zh-TW" is Traditional).
+    private struct Written: Equatable {
+        let language: String
+        let script: String?
+
+        init(_ tag: String) {
+            let full = Locale.Language(identifier: Locale.Language(identifier: tag).maximalIdentifier)
+            language = full.languageCode?.identifier ?? tag.lowercased()
+            script = full.script?.identifier
+        }
     }
 }

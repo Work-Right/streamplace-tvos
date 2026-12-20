@@ -41,8 +41,9 @@ final class PlaybackController {
     private var retryTask: Task<Void, Never>?
     private var playingObservation: NSKeyValueObservation?
     private var captionTask: Task<Void, Never>?
-    /// What the viewer had selected before Picture in Picture turned captions on.
-    private var viewerCaptions: (item: AVPlayerItem, option: AVMediaSelectionOption?)?
+    /// The item Picture in Picture turned captions on for, and whether it was
+    /// loaded then, so the viewer never had a say about its captions.
+    private var captionsTurnedOn: (item: AVPlayerItem, isNew: Bool)?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -85,7 +86,7 @@ final class PlaybackController {
         statusObservation = nil
         captionTask?.cancel()
         captionTask = nil
-        viewerCaptions = nil
+        captionsTurnedOn = nil
         if let failObserver { NotificationCenter.default.removeObserver(failObserver) }
         if let stallObserver { NotificationCenter.default.removeObserver(stallObserver) }
         failObserver = nil
@@ -118,13 +119,13 @@ final class PlaybackController {
         item.externalMetadata = metadata()
         observe(item)
         player.replaceCurrentItem(with: item)
-        if captionStyle == .pictureInPicture { applyCaptionStyle() }
+        if captionStyle == .pictureInPicture { applyCaptionStyle(isNewItem: true) }
         player.play()
     }
 
     // MARK: Captions
 
-    private func applyCaptionStyle() {
+    private func applyCaptionStyle(isNewItem: Bool = false) {
         captionTask?.cancel()
         captionTask = nil
         guard let item = player.currentItem else { return }
@@ -133,36 +134,29 @@ final class PlaybackController {
             // The system's own size can't be read from across the room in so small a window.
             let larger = [kCMTextMarkupAttribute_RelativeFontSize as String: 250]
             item.textStyleRules = AVTextStyleRule(textMarkupAttributes: larger).map { [$0] }
-            captionTask = Task { [weak self] in await self?.turnOnCaptions(in: item) }
+            captionTask = Task { [weak self] in await self?.turnOnCaptions(in: item, isNew: isNewItem) }
         case .standard:
             item.textStyleRules = nil
-            let before = viewerCaptions
-            viewerCaptions = nil
-            // Nothing was changed if the tracks hadn't loaded yet. After a
-            // reload or a switch, the old choice belongs to another item.
-            guard let before else { return }
+            let turnedOn = captionsTurnedOn
+            captionsTurnedOn = nil
+            guard let turnedOn, turnedOn.item === item else { return }
             captionTask = Task {
                 guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible), !Task.isCancelled else { return }
-                if before.item === item {
-                    item.select(before.option, in: group)
-                } else {
-                    item.selectMediaOptionAutomatically(in: group)
-                }
+                if turnedOn.isNew { item.selectMediaOptionAutomatically(in: group) } else { item.select(nil, in: group) }
             }
         }
     }
 
-    private func turnOnCaptions(in item: AVPlayerItem) async {
+    private func turnOnCaptions(in item: AVPlayerItem, isNew: Bool) async {
         guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
-              !Task.isCancelled, item === player.currentItem, captionStyle == .pictureInPicture else { return }
-        let current = item.currentMediaSelection.selectedMediaOption(in: group)
-        viewerCaptions = (item, current)
-        guard current == nil else { return }
+              !Task.isCancelled, item === player.currentItem, captionStyle == .pictureInPicture,
+              item.currentMediaSelection.selectedMediaOption(in: group) == nil else { return }
         let tracks = group.options.map {
             CaptionTrack(language: $0.extendedLanguageTag, isForcedOnly: $0.hasMediaCharacteristic(.containsOnlyForcedSubtitles),
                          isClosedCaption: $0.mediaType == .closedCaption)
         }
         guard let best = CaptionTrack.best(of: tracks, languages: Locale.preferredLanguages) else { return }
+        captionsTurnedOn = (item, isNew)
         item.select(group.options[best], in: group)
     }
 

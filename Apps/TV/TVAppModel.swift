@@ -187,10 +187,11 @@ final class TVAppModel {
     // MARK: Playback
 
     /// Plays one stream on its own. A saved lineup stays as it is.
-    func play(_ streamer: ProfileRef) {
+    func play(_ streamer: ProfileRef, fromPhone: Bool = false) {
         if isPictureInPicture {
-            // From a phone, over another app: we can't come to the front.
-            if isBackground { return switchPictureInPicture(to: streamer) }
+            // Over another app, a phone can't bring us to the front. A link
+            // can, and may get here before we hear that we're active.
+            if fromPhone, isBackground { return switchPictureInPicture(to: streamer) }
             leavePictureInPicture()
         }
         if let current = single, current.did == streamer.did { return }
@@ -289,6 +290,7 @@ final class TVAppModel {
         stopWaitingToTeleport()
         let next = makeSession(for: streamer, playback: old.playback)
         old.stop(keepingPlayback: true)
+        teleportedFrom = nil
         mode = .pictureInPicture(next)
         next.start()
         publishNowPlaying()
@@ -298,7 +300,8 @@ final class TVAppModel {
     /// and doesn't leave an ended stream in the corner.
     private func updatePictureInPicture() {
         guard case .pictureInPicture(let session) = mode else { return }
-        if session.status == .ended { return stopPlayback() }
+        // A streamer often ends right after sending everyone on: follow them first.
+        if session.status == .ended, session.teleport == nil { return stopPlayback() }
         guard session.teleport != pipTeleport?.teleport else { return }
         stopWaitingToTeleport()
         guard let teleport = session.teleport else { return }
@@ -337,11 +340,20 @@ final class TVAppModel {
     // MARK: Multiview
 
     /// Adds a stream to the lineup from Browse, without starting anything.
-    func addToLineup(_ streamer: ProfileRef) { lineup.add(streamer) }
+    func addToLineup(_ streamer: ProfileRef) {
+        lineup.add(streamer)
+        publishNowPlaying() // phones show whether there's room
+    }
 
-    func removeFromLineup(_ id: TileID) { lineup.remove(id) }
+    func removeFromLineup(_ id: TileID) {
+        lineup.remove(id)
+        publishNowPlaying()
+    }
 
-    func clearLineup() { lineup.clear() }
+    func clearLineup() {
+        lineup.clear()
+        publishNowPlaying()
+    }
 
     func watchMultiview() {
         guard lineup.tiles.count > 1 else { return }
@@ -431,7 +443,7 @@ final class TVAppModel {
             lineup.add(streamer)
             showLineup()
         case .pictureInPicture where isBackground:
-            lineup.add(streamer) // nowhere to show it over another app
+            addToLineup(streamer) // nowhere to show it over another app
         case .single, .pictureInPicture:
             guard streamer.did != playingRef?.did else { return }
             addPlayingToMultiview(with: streamer)
@@ -511,7 +523,7 @@ final class TVAppModel {
 
     private func handle(_ command: CompanionServer.Command) {
         switch command {
-        case .play(let streamer): play(streamer)
+        case .play(let streamer): play(streamer, fromPhone: true)
         case .stop: stopPlayback()
         case .setChatOverlay(let visible): setChatOverlay(visible)
         case .multiview(let command): apply(command)
