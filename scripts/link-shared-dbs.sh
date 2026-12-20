@@ -3,13 +3,17 @@
 # primary checkout's, so every worktree (e.g. each Sesh session) reads and
 # writes the same issues and decision graph instead of a throwaway copy.
 #
-# Usage (from inside a linked worktree; .sesh/config.json runs it per session):
+# Usage (from inside a linked worktree; the template's .sesh/config.json runs
+# it per session, but a project with its own Sesh setup may link the DBs
+# itself instead, so check that file before assuming this runs):
 #   ./scripts/link-shared-dbs.sh
 #
 # Each DB becomes a symlink to the primary checkout's file. SQLite resolves
 # the link, so its lock and journal live with the real DB and concurrent
 # writers from different worktrees coordinate. The primary's DB need not
-# exist yet: the first write through the link creates it there.
+# exist yet: the first write through the link creates it there. Its folder
+# must exist, though (SQLite can't create a file in a missing folder), so
+# this creates the primary's folder before linking.
 #
 # A worktree that already has a real DB file keeps it (with a warning) —
 # it may hold work that isn't in the primary's DB. A DB whose folder is
@@ -87,11 +91,16 @@ for db in "${DBS[@]}"; do
         echo "✅ $db is already shared (its folder links to the primary's)"
         continue
     fi
-    if [ -L "$link" ]; then
-        ln -sfn "$target" "$link"
-    elif [ -e "$link" ]; then
+    if [ -e "$link" ] && [ ! -L "$link" ]; then
         echo "⚠️  $db is a real file in this worktree — leaving it; it is not shared or backed up."
         continue
+    fi
+    # The primary may not have the folder yet (deciduous hasn't run there,
+    # or its .gitkeep was never committed); a link into a missing folder
+    # dangles and SQLite can't open the DB through it.
+    mkdir -p "$(dirname "$target")"
+    if [ -L "$link" ]; then
+        ln -sfn "$target" "$link"
     else
         mkdir -p "$(dirname "$link")"
         ln -s "$target" "$link"
