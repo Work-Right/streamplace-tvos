@@ -1,6 +1,6 @@
 # Cross-app Picture in Picture on Apple TV, with captions
 
-Date: 2026-12-19. Status: design approved, spec awaiting review.
+Date: 2026-12-19. Status: approved.
 Issues: #54 (part 1), #55 (part 2). Each part gets its own plan and PR.
 
 ## Goal
@@ -26,6 +26,10 @@ Also found:
 - tvOS PiP can't show frames we draw. With a sample-buffer source,
   `isPictureInPicturePossible` stays false; swapping one in mid-PiP crashes.
 - Layers added on top of the player layer don't appear in PiP.
+- Giving an open PiP window a different `AVPlayer`, or taking its player away,
+  works but pauses the other app's show. Changing the item in the same player,
+  with the audio session set to `.mixWithOthers`, doesn't, and the stream still
+  can't be heard over the show.
 
 So captions in PiP have to be a real HLS subtitle track.
 
@@ -69,6 +73,8 @@ needs. Whether nodes caption streams by default is still being discussed there.
   - `isWatching` is false in it, so Browse shows.
   - `suspend()` leaves the companion server and chat socket running in it.
   - If PiP closes in the background, the normal suspend runs then.
+- **Sound:** while PiP is up the audio session mixes with others, and a switch
+  reuses the same `AVPlayer`, so the show in the other app isn't paused.
 - **`PlayerScreen`**: hands its view controller to `PictureInPicture`. Today
   `dismantleUIViewController` takes the player away, which would end PiP.
 - **Teleport**: the countdown lives in a view, which isn't on screen in PiP. Its
@@ -86,8 +92,7 @@ needs. Whether nodes caption streams by default is still being discussed there.
 - The simulator reports PiP as unsupported, so the rest is a checklist on both
   Apple TVs: start, restore, close, switch from the phone while another app plays,
   teleport, stream end, an hour of PiP with the phone still connected.
-- Two things to prove on hardware first, since the design leans on them: switching
-  the player inside an open PiP window, and closing PiP from code.
+- On the checklist too: the show never pauses when the stream switches, reloads or stops.
 
 ## Part 2: captions made on the TV
 
