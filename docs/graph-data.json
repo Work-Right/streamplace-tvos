@@ -1000,6 +1000,17 @@
       "created_at": "2026-12-19T17:51:28.508178-08:00",
       "updated_at": "2026-12-19T17:51:28.508178-08:00",
       "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":95}"
+    },
+    {
+      "id": 92,
+      "change_id": "e1e569f1-d402-4f87-8007-ff5a278242de",
+      "node_type": "decision",
+      "title": "Standard player PiP + native subtitle track; one AVPlayer with mixWithOthers during PiP",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T18:08:57.216233-08:00",
+      "updated_at": "2026-12-19T18:08:57.216233-08:00",
+      "metadata_json": "{\"branch\":\"sesh/add-cross-app-pip-for-tvos\",\"confidence\":92}"
     }
   ],
   "edges": [
@@ -1981,6 +1992,28 @@
       "weight": 1.0,
       "rationale": "hardware test results",
       "created_at": "2026-12-19T17:51:28.516269-08:00"
+    },
+    {
+      "id": 91,
+      "from_node_id": 88,
+      "to_node_id": 92,
+      "from_change_id": "9d3b7473-d583-45a9-968f-910eaee6440b",
+      "to_change_id": "e1e569f1-d402-4f87-8007-ff5a278242de",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "chosen: works on both TVs",
+      "created_at": "2026-12-19T18:08:57.224313-08:00"
+    },
+    {
+      "id": 92,
+      "from_node_id": 89,
+      "to_node_id": 92,
+      "from_change_id": "b4d0be1a-b235-4e4e-bf21-1b0aba89349c",
+      "to_change_id": "e1e569f1-d402-4f87-8007-ff5a278242de",
+      "edge_type": "leads_to",
+      "weight": 1.0,
+      "rationale": "rejected: tvOS refuses sample-buffer PiP",
+      "created_at": "2026-12-19T18:08:57.230209-08:00"
     }
   ]
 }

@@ -143,3 +143,56 @@ struct TeleportEdgeTests {
         #expect(abs(msg.sortDate.timeIntervalSince(now)) < 1)
     }
 }
+
+@Suite("Teleport destination")
+struct TeleportDestinationTests {
+    private struct Offline: Error {}
+
+    private actor Lookup {
+        private(set) var calls = 0
+        private let failures: Int
+        init(failures: Int = 0) { self.failures = failures }
+        func handle(_ did: String) throws -> String? {
+            calls += 1
+            if calls <= failures { throw Offline() }
+            return "looked.up"
+        }
+    }
+
+    private func teleport(in seconds: Double = 0) -> Teleport {
+        Teleport(uri: nil, cid: nil, target: "did:plc:target", startsAt: Date().addingTimeInterval(seconds))
+    }
+
+    @Test func waitsForTheCountdown() async {
+        let start = ContinuousClock.now
+        let to = await teleport(in: 0.4).destination(knownHandle: { "known" }, lookup: { _ in nil })
+        #expect(start.duration(to: .now) >= .milliseconds(350))
+        #expect(to == ProfileRef(did: "did:plc:target", handle: "known"))
+    }
+
+    @Test func aKnownHandleNeedsNoLookup() async {
+        let lookup = Lookup()
+        _ = await teleport().destination(knownHandle: { "known" }, lookup: { try await lookup.handle($0) })
+        let calls = await lookup.calls
+        #expect(calls == 0)
+    }
+
+    @Test func retriesAFailedLookup() async {
+        let lookup = Lookup(failures: 1)
+        let to = await teleport().destination(knownHandle: { nil }, lookup: { try await lookup.handle($0) })
+        #expect(to?.handle == "looked.up")
+    }
+
+    @Test func goesByDIDWhenTheLookupHangs() async {
+        let to = await teleport().destination(knownHandle: { nil }, lookup: { _ in throw Offline() }, timeout: .milliseconds(100))
+        #expect(to == ProfileRef(did: "did:plc:target", handle: "did:plc:target"))
+    }
+
+    @Test func aCancelledTeleportGoesNowhere() async {
+        let t = teleport(in: 30)
+        let task = Task { await t.destination(knownHandle: { "known" }, lookup: { _ in nil }) }
+        task.cancel()
+        let to = await task.value
+        #expect(to == nil)
+    }
+}

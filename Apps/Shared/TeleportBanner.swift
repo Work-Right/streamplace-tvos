@@ -50,37 +50,11 @@ private struct TeleportWatcher: ViewModifier {
                     shownFor = teleport
                     shownAt = Date()
                 }
-                let wait = teleport.startsAt.timeIntervalSinceNow
-                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-                guard !Task.isCancelled else { return }
-                // The new screen's title and share link want a handle: give a slow
-                // lookup (e.g. right after a reconnect) a moment, but don't hang on it.
-                var handle = target?.did == teleport.target ? target?.handle : nil
-                if handle == nil {
-                    handle = await Self.handle(of: teleport.target, api: api, timeout: .seconds(3))
-                }
-                guard !Task.isCancelled else { return }
-                go(ProfileRef(did: teleport.target, handle: handle ?? teleport.target))
+                let to = await teleport.destination(
+                    knownHandle: { target?.did == teleport.target ? target?.handle : nil },
+                    lookup: { [api] in try await api.profiles(dids: [$0])[$0]?.handle })
+                if let to { go(to) }
             }
-    }
-}
-
-extension TeleportWatcher {
-    static func handle(of did: String, api: StreamplaceAPI, timeout: Duration) async -> String? {
-        await withTaskGroup(of: String?.self) { group in
-            // Retry a quick failure until the timeout child wins the race.
-            group.addTask {
-                while !Task.isCancelled {
-                    if let handle = try? await api.profiles(dids: [did])[did]?.handle { return handle }
-                    try? await Task.sleep(for: .milliseconds(500))
-                }
-                return nil
-            }
-            group.addTask { try? await Task.sleep(for: timeout); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
     }
 }
 
