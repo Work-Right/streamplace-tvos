@@ -1,5 +1,13 @@
 [
   {
+    "hash": "83a9534b7741fb9d89dac86bb39e2f86a7b3b79c",
+    "short_hash": "83a9534",
+    "author": "Bryan Guffey",
+    "date": "2026-12-19T18:47:12-08:00",
+    "message": "fix: address code review of Picture in Picture\n\nFollow a teleport even if the stream ends first, open links full screen,\ntell phones when the saved multiview changes, close Browse's sheets for the\nplayer, match caption scripts, and leave caption settings as they were.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 5
+  },
+  {
     "hash": "7146e479e50f5b304ae5d55f7ab8524be44ae0ef",
     "short_hash": "7146e47",
     "author": "Bryan Guffey",

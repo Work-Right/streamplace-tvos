@@ -317,6 +317,8 @@ final class TVAppModel {
     }
 
     /// Tells the other app we're done with the sound, so its show carries on.
+    /// The window just closed, so without the background task tvOS could
+    /// suspend us partway through.
     private func releaseAudio() {
         let task = UIApplication.shared.beginBackgroundTask()
         do {

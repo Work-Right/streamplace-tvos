@@ -18,6 +18,7 @@ final class PictureInPicture: NSObject {
     private var active: AVPlayerViewController?
     private var isRestoring = false
     private var finishRestore: ((Bool) -> Void)?
+    private var restoreTimeout: Task<Void, Never>?
 
     /// A view controller to show `player` full screen: the one coming back
     /// from the window, or a new one.
@@ -36,6 +37,8 @@ final class PictureInPicture: NSObject {
 
     /// The full-screen player is showing, so a restore can finish.
     func didShowPlayer() {
+        restoreTimeout?.cancel()
+        restoreTimeout = nil
         finishRestore?(true)
         finishRestore = nil
     }
@@ -77,12 +80,12 @@ extension PictureInPicture: @preconcurrency AVPlayerViewControllerDelegate {
         guard vc === active else { return completionHandler(false) }
         isRestoring = true
         finishRestore = completionHandler
-        onRestore()
-        Task { [weak self] in
+        restoreTimeout = Task { [weak self] in
             // The system waits for an answer, so never leave it without one.
             try? await Task.sleep(for: .seconds(2))
-            self?.didShowPlayer()
+            if !Task.isCancelled { self?.didShowPlayer() }
         }
+        onRestore()
     }
 
     func playerViewControllerDidStopPictureInPicture(_ vc: AVPlayerViewController) {
