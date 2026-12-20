@@ -51,3 +51,21 @@ either end of the companion link may be older than the other.
 - The phone holds up to four chat sockets while the TV shows a multiview.
 - Four streams use up to four times the bandwidth.
 - The lineup lives in memory and is lost when the TV app quits.
+
+## Measurements
+
+Four streams, about 10 minutes each, on 2026-12-19:
+
+| Apple TV | Streams | Stalls per stream | Dropped frames | Heat |
+|---|---|---|---|---|
+| 4K (3rd gen) | 4 live from stream.place | 0 | 0 | nominal |
+| 4K (2nd gen) | 4 live from stream.place | 0 | 0 | nominal |
+| 4K (3rd gen) | 4 × 1080p60 at 12 Mbps, from a Mac | 0–2 | 0 | nominal |
+| both at once | 4 × 1080p60 at 12 Mbps each, from a Mac on Wi-Fi | 2–4 | 0 | nominal |
+
+The limit of 1 stall was met with live streams but not from the Mac. In the last
+run every tile on both TVs stalled within seconds of each other, with "No
+response for media file in 2s", so the delay was in delivery and not in the
+TVs. The live streams were three 1080p and one 720p, at 30 to 60 fps; four real
+1080p60 streams at once haven't been measured. Apple TV HD and the first 4K
+haven't been measured at all and are limited to two.

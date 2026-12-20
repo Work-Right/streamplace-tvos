@@ -901,6 +901,17 @@
       "created_at": "2026-12-19T14:55:23.061596-08:00",
       "updated_at": "2026-12-19T14:55:23.061596-08:00",
       "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"commit\":\"a85632d\",\"confidence\":90}"
+    },
+    {
+      "id": 83,
+      "change_id": "7844ce4c-2680-456e-b53b-7dedd0b4a936",
+      "node_type": "action",
+      "title": "Phone remote, chat switcher and TV multiview UI; fixed 10 code-review findings",
+      "description": null,
+      "status": "pending",
+      "created_at": "2026-12-19T15:55:51.182466-08:00",
+      "updated_at": "2026-12-19T15:55:51.182466-08:00",
+      "metadata_json": "{\"branch\":\"sesh/can-we-ship-a-quad-box-on\",\"commit\":\"7e2ea86\",\"confidence\":90}"
     }
   ],
   "edges": [
