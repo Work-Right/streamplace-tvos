@@ -97,7 +97,7 @@ struct StreamScreen: View {
             teleportNode = room?.api.nodeURL ?? nodeURL
             teleportedTo = target
             // The message being answered is in the chat we're leaving.
-            draft.replyTo = nil
+            draft.leaveChat()
         }
         .onChange(of: model.companion.nowPlaying) { _, playing in
             if playing?.shows(current.did) == true { awaitingTVTeleport = false }
@@ -105,7 +105,7 @@ struct StreamScreen: View {
         }
         .onChange(of: current.did, initial: true) { _, _ in noteTVStream() }
         // If this stream joins or leaves a multiview on the TV, the words come along.
-        .onAppear { if isOnTV, draft.text.isEmpty { draft = model.tvChats.draft(for: current.did) } }
+        .onAppear { if isOnTV, draft.text.isEmpty, draft.sending == nil { draft = model.tvChats.draft(for: current.did) } }
         .onChange(of: draft) { _, new in if isOnTV { model.tvChats.remember(new, for: current.did) } }
         // If the TV never follows (it was switched away, or disconnected), stop waiting.
         .task(id: awaitingTVTeleport) {

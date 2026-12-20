@@ -115,6 +115,8 @@ public final class ChatRoom {
     /// Lets an optimistic send show up immediately. The server echo, which
     /// has the same URI, replaces it.
     public func insertLocal(_ message: ChatMessage) {
+        // The node's copy may have arrived first, and has more in it (name colour, badges).
+        guard !state.messages.contains(where: { $0.uri == message.uri }) else { return }
         state.apply(.message(message))
     }
 }

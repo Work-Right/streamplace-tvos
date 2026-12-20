@@ -106,19 +106,72 @@ public struct ChatComposer: Sendable {
         return ChatMessageRecord(text: text, createdAt: ISO8601.format(now), streamer: streamerDID, facets: facets.isEmpty ? nil : facets, reply: reply)
     }
 
-    /// Sends a message and returns an optimistic view to show right away.
+    /// A message on its way. Its record key is chosen here and kept for a retry,
+    /// so a message whose confirmation got lost isn't posted twice.
+    public struct Outgoing: Equatable, Sendable {
+        public let text: String
+        public let replyTo: ChatMessage?
+        let rkey: String
+
+        public init(text: String, replyTo: ChatMessage? = nil) {
+            self.text = text
+            self.replyTo = replyTo
+            rkey = ChatComposer.makeTID()
+        }
+    }
+
+    /// An atproto timestamp ID: microseconds and 10 random bits, in sortable base 32.
+    static func makeTID(_ date: Date = Date()) -> String {
+        let alphabet = Array("234567abcdefghijklmnopqrstuvwxyz")
+        let value = (UInt64(date.timeIntervalSince1970 * 1_000_000) << 10 | UInt64.random(in: 0..<1024)) & (1 << 63 - 1)
+        return String((0..<13).map { alphabet[Int(value >> UInt64(60 - 5 * $0) & 31)] })
+    }
+
+    private static let collection = "place.stream.chat.message"
+
+    /// Sends a message and returns an optimistic view to show right away. If it
+    /// throws, send the same `Outgoing` again to retry.
     public static func send(
-        text: String,
+        _ message: Outgoing,
         streamerDID: String,
-        replyTo: ChatMessage?,
         as author: Author,
         client: AuthenticatedClient,
         api: StreamplaceAPI
     ) async throws -> ChatMessage {
-        let record = try await makeRecord(text: text, streamerDID: streamerDID, replyTo: replyTo) { handle in
+        // Always dated now, even for a retry: the node doesn't show viewers a
+        // message that's more than 2 minutes old.
+        let record = try await makeRecord(text: message.text, streamerDID: streamerDID, replyTo: message.replyTo) { handle in
             try? await api.resolveHandle(handle)
         }
-        let ref = try await client.createRecord(collection: "place.stream.chat.message", record: record)
-        return ChatMessage(uri: ref.uri, cid: ref.cid, author: author, record: record, indexedAt: record.createdAt, replyTo: replyTo)
+        let ref: StrongRef
+        do {
+            ref = try await client.createRecord(collection: collection, rkey: message.rkey, record: record)
+        } catch {
+            // It may have been posted all the same: the reply got lost, or this is
+            // a retry of one that was.
+            guard mayHavePosted(error), let posted = await find(message, did: client.did, api: api) else { throw error }
+            ref = posted
+        }
+        return ChatMessage(uri: ref.uri, cid: ref.cid, author: author, record: record, indexedAt: record.createdAt, replyTo: message.replyTo)
+    }
+
+    /// False if the request can't have reached the server.
+    private static func mayHavePosted(_ error: Error) -> Bool {
+        if error is OAuthError || error is CancellationError { return false }
+        switch (error as? URLError)?.code {
+        case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return false
+        default: return true
+        }
+    }
+
+    /// The posted copy of a message. Gives up after 8 seconds, because the
+    /// composer is waiting and the connection may be a bad one.
+    private static func find(_ message: Outgoing, did: String, api: StreamplaceAPI) async -> StrongRef? {
+        await withTaskGroup(of: StrongRef?.self) { group in
+            group.addTask { try? await api.recordRef(did: did, collection: collection, rkey: message.rkey) }
+            group.addTask { try? await Task.sleep(for: .seconds(8)); return nil }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
     }
 }

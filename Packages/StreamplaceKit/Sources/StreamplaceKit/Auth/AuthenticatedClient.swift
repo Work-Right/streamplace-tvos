@@ -78,9 +78,10 @@ public actor AuthenticatedClient {
 
     // MARK: Records
 
-    /// `com.atproto.repo.createRecord` for the signed-in user.
-    public func createRecord<R: Encodable & Sendable>(collection: String, record: R) async throws -> StrongRef {
-        let body = try JSONEncoder().encode(CreateRecordBody(repo: session.did, collection: collection, record: record))
+    /// `com.atproto.repo.createRecord` for the signed-in user. With `rkey`, sending
+    /// the same record again can't create a second one.
+    public func createRecord<R: Encodable & Sendable>(collection: String, rkey: String? = nil, record: R) async throws -> StrongRef {
+        let body = try JSONEncoder().encode(CreateRecordBody(repo: session.did, collection: collection, rkey: rkey, record: record))
         let data = try await send(method: "POST", xrpc: "com.atproto.repo.createRecord", body: body)
         do { return try JSONDecoder().decode(StrongRef.self, from: data) } catch { throw StreamplaceError.invalidResponse }
     }
@@ -181,6 +182,7 @@ public actor AuthenticatedClient {
 struct CreateRecordBody<Rec: Encodable>: Encodable {
     let repo: String
     let collection: String
+    let rkey: String?
     let record: Rec
 }
 

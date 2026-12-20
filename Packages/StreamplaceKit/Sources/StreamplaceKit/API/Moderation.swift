@@ -106,12 +106,25 @@ extension StreamplaceAPI {
     /// into an opaque 500, and "missing" must be certain before a fresh
     /// record is written over it. Returns nil only on `RecordNotFound`.
     public func chatProfileRecord(did: String) async throws -> [String: Any]? {
+        guard let obj = try await record(did: did, collection: "place.stream.chat.profile", rkey: "self") else { return nil }
+        guard let value = obj["value"] as? [String: Any] else { throw StreamplaceError.invalidResponse }
+        return value
+    }
+
+    /// Where a record is in someone's repo, or nil if it isn't there.
+    public func recordRef(did: String, collection: String, rkey: String) async throws -> StrongRef? {
+        guard let obj = try await record(did: did, collection: collection, rkey: rkey) else { return nil }
+        guard let uri = obj["uri"] as? String, let cid = obj["cid"] as? String else { throw StreamplaceError.invalidResponse }
+        return StrongRef(uri: uri, cid: cid)
+    }
+
+    private func record(did: String, collection: String, rkey: String) async throws -> [String: Any]? {
         let pds = try await pdsURL(for: did)
         var comps = URLComponents(url: pds.appending(path: "xrpc/com.atproto.repo.getRecord"), resolvingAgainstBaseURL: false)!
         comps.queryItems = [
             URLQueryItem(name: "repo", value: did),
-            URLQueryItem(name: "collection", value: "place.stream.chat.profile"),
-            URLQueryItem(name: "rkey", value: "self"),
+            URLQueryItem(name: "collection", value: collection),
+            URLQueryItem(name: "rkey", value: rkey),
         ]
         var req = URLRequest(url: comps.url!)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -121,9 +134,8 @@ extension StreamplaceAPI {
             if (try? JSONDecoder().decode(E.self, from: data))?.error == "RecordNotFound" { return nil }
         }
         try Self.check(response, data: data)
-        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = obj["value"] as? [String: Any] else { throw StreamplaceError.invalidResponse }
-        return value
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw StreamplaceError.invalidResponse }
+        return obj
     }
 
     /// The PDS hosting a DID's repo, from its DID document (`did:plc` via the

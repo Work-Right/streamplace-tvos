@@ -8,7 +8,6 @@ struct ChatPanel: View {
     let room: ChatRoom
     @Environment(CompanionModel.self) private var model
     @Binding var draft: ChatDraft
-    @State private var sending = false
     @State private var sendError: String?
     @State private var showSignIn = false
     @State private var permissions = ChatPermissions()
@@ -25,6 +24,8 @@ struct ChatPanel: View {
     /// Messages that arrived while the reader was scrolled up.
     @State private var unseen = 0
     @FocusState private var composerFocused: Bool
+    /// Shift+Return was just pressed on a hardware keyboard: the next new line is meant.
+    @State private var wantsNewLine = false
 
     var body: some View {
         messages(room)
@@ -291,16 +292,28 @@ struct ChatPanel: View {
                     TextField("Send a message", text: $draft.text, axis: .vertical)
                         .lineLimit(1...4)
                         .focused($composerFocused)
+                        .accessibilityIdentifier("messageText")
                         .submitLabel(.send)
                         .onSubmit(send)
+                        .onKeyPress(keys: [.return], phases: [.down, .repeat]) { press in
+                            wantsNewLine = press.modifiers.contains(.shift)
+                            return .ignored
+                        }
+                        .onChange(of: draft.text) { old, new in
+                            defer { wantsNewLine = false }
+                            guard composerFocused, !wantsNewLine, let text = ChatDraft.returnPressed(from: old, to: new) else { return }
+                            draft.text = text
+                            send()
+                        }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 18))
                     Button(action: send) {
-                        if sending { ProgressView() } else { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                        if draft.sending != nil { ProgressView() } else { Image(systemName: "arrow.up.circle.fill").font(.title) }
                     }
-                    .disabled(sending || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(draft.sending != nil || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")
+                    .accessibilityIdentifier("sendMessage")
                 }
                 if draft.text.count > ChatComposer.maxGraphemes - 40 {
                     Text("\(ChatComposer.maxGraphemes - draft.text.count)")
@@ -322,28 +335,20 @@ struct ChatPanel: View {
     }
 
     private func send() {
-        let text = draft.text
-        let replyTo = draft.replyTo
-        guard !sending, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        sending = true
-        draft.sending = text
+        guard let message = draft.startSending() else { return }
         sendError = nil
         Task {
-            defer {
-                sending = false
-                draft.sending = nil
-            }
             do {
-                try await model.send(text, replyTo: replyTo, in: room, to: streamer)
-                // The composer stays editable while sending: keep anything added since.
-                if draft.text.hasPrefix(text) { draft.text.removeFirst(text.count) }
-                if draft.replyTo?.id == replyTo?.id { draft.replyTo = nil }
+                try await model.send(message, in: room, to: streamer)
+                draft.finishSending(succeeded: true)
                 pinnedToBottom = true
                 unseen = 0
             } catch OAuthError.sessionExpired {
+                draft.finishSending(succeeded: false)
                 await model.signOut()
                 sendError = OAuthError.sessionExpired.localizedDescription
             } catch {
+                draft.finishSending(succeeded: false)
                 sendError = error.localizedDescription
             }
         }

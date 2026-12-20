@@ -4,16 +4,97 @@ import Observation
 /// An unsent message. It's kept apart from the chat view, because layout
 /// changes and switching between chats rebuild that.
 public struct ChatDraft: Equatable, Sendable {
-    public var text = ""
+    public var text = "" {
+        // Once it's edited it's a new message, even if the same words are typed again.
+        didSet { if let failed, !Self.same(text, failed.text) { self.failed = nil } }
+    }
     public var replyTo: ChatMessage?
-    /// What's being sent right now. It's still in `text` until that succeeds.
-    public var sending: String?
+    /// The message on its way. It leaves `text` right away, so it can't be sent
+    /// again, and comes back if it fails.
+    public private(set) var sending: ChatComposer.Outgoing?
+    /// The message that failed and is back in `text`, to be retried as the same message.
+    private var failed: ChatComposer.Outgoing?
+    /// `sending` was meant for a chat this draft has since left.
+    private var leftChat = false
 
-    /// What to take along to another chat or page: not what's already on its way,
-    /// which would otherwise sit there ready to be sent twice.
+    /// A growing text box turns the keyboard's Send key into a new line. If
+    /// that's what just happened, the text without it; nil for any other edit.
+    /// Autocorrect can fix the last word in the same step, hence the leeway.
+    public static func returnPressed(from old: String, to new: String) -> String? {
+        for i in new.indices where new[i].isNewline {
+            var without = new
+            without.remove(at: i)
+            if without == old { return old }
+        }
+        guard new.last?.isNewline == true else { return nil }
+        let text = String(new.dropLast())
+        let wordStart = old.lastIndex(where: \.isWhitespace).map { old.index(after: $0) } ?? old.startIndex
+        let before = old[..<wordStart], typed = Array(old[wordStart...])
+        guard !typed.isEmpty, text.hasPrefix(before) else { return nil }
+        // More than a few letters changed: it was pasted.
+        let fixed = Array(text.dropFirst(before.count)), leeway = typed.count < 6 ? 2 : 3
+        guard !fixed.isEmpty, !fixed.contains(where: \.isNewline), abs(fixed.count - typed.count) <= leeway,
+              edits(typed, fixed) <= leeway else { return nil }
+        return text
+    }
+
+    /// How many letters to add, remove or replace to get from one word to the other.
+    private static func edits(_ a: [Character], _ b: [Character]) -> Int {
+        var row = Array(0...b.count)
+        for i in a.indices {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for j in b.indices {
+                let replaced = diagonal + (a[i] == b[j] ? 0 : 1)
+                diagonal = row[j + 1]
+                row[j + 1] = min(replaced, diagonal + 1, row[j] + 1)
+            }
+        }
+        return row[b.count]
+    }
+
+    private static func same(_ a: String, _ b: String) -> Bool {
+        a.trimmingCharacters(in: .whitespacesAndNewlines) == b.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Takes the message out of the composer. Nil if there's nothing to send or
+    /// one is still on its way.
+    public mutating func startSending() -> ChatComposer.Outgoing? {
+        guard sending == nil, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let retry = failed.flatMap { Self.same($0.text, text) && $0.replyTo?.uri == replyTo?.uri ? $0 : nil }
+        let message = retry ?? ChatComposer.Outgoing(text: text, replyTo: replyTo)
+        sending = message
+        failed = nil
+        leftChat = false
+        text = ""
+        replyTo = nil
+        return message
+    }
+
+    /// The message was posted, or wasn't and goes back in front of anything typed since.
+    public mutating func finishSending(succeeded: Bool) {
+        guard let message = sending else { return }
+        sending = nil
+        guard !succeeded else { return }
+        text = text.isEmpty ? message.text : message.text + " " + text
+        guard !leftChat else { return }
+        if replyTo == nil { replyTo = message.replyTo }
+        if Self.same(text, message.text) { failed = message }
+    }
+
+    /// The viewer is being taken to another chat. The words come along, but not
+    /// what ties them to this one: the message being answered, and any retry.
+    public mutating func leaveChat() {
+        replyTo = nil
+        failed = nil
+        leftChat = true
+    }
+
+    /// What to take along to another page for the same chat: not what's already on its way.
     var remainder: ChatDraft {
-        guard let sending, text.hasPrefix(sending) else { return ChatDraft(text: text, replyTo: replyTo) }
-        return ChatDraft(text: String(text.dropFirst(sending.count)))
+        var draft = ChatDraft(text: text, replyTo: replyTo)
+        draft.failed = failed
+        return draft
     }
 
     public init(text: String = "", replyTo: ChatMessage? = nil) {

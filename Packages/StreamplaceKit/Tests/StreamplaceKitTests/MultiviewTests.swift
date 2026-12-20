@@ -545,11 +545,12 @@ struct MultiviewChatsTests {
         let chats = MultiviewChats()
         var (s, ids) = lineup(3)
         update(chats, playing(s))
-        chats.sessions[1].draft.text = "hello and more"
-        chats.sessions[1].draft.sending = "hello"
+        chats.sessions[1].draft.text = "hello"
+        _ = chats.sessions[1].draft.startSending()
+        chats.sessions[1].draft.text = "and more"
         s.teleport(ids[1], to: ref(9))
         update(chats, playing(s))
-        #expect(chats.sessions[1].draft == ChatDraft(text: " and more"))
+        #expect(chats.sessions[1].draft == ChatDraft(text: "and more"))
     }
 
     @Test func stoppingOrSwitchingTVClears() {
