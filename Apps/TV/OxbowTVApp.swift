@@ -3,7 +3,7 @@ import StreamplaceKit
 import SwiftUI
 
 @main
-struct StreamplaceTVApp: App {
+struct OxbowTVApp: App {
     @State private var model = TVAppModel()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -54,7 +54,7 @@ struct RootView: View {
             WatchScreen().environment(model)
         }
         .onOpenURL { url in
-            // streamplace-tv://watch/<did-or-handle> (Top Shelf / deep links)
+            // oxbow-tv://watch/<did-or-handle> (Top Shelf / deep links)
             guard url.host == "watch", let id = url.pathComponents.dropFirst().first else { return }
             let handle = model.streams.first { $0.author.did == id || $0.author.handle == id }?.author.handle ?? id
             model.play(ProfileRef(did: id, handle: handle))

@@ -1,4 +1,4 @@
-name: Streamplace
+name: Oxbow
 options:
   deploymentTarget:
     tvOS: "18.0"
@@ -29,7 +29,7 @@ packages:
     exactVersion: 158.0.0
 
 targets:
-  StreamplaceTV:
+  OxbowTV:
     type: application
     platform: tvOS
     sources:
@@ -40,10 +40,10 @@ targets:
     info:
       path: Apps/TV/Info.plist
       properties:
-        CFBundleDisplayName: Streamplace
+        CFBundleDisplayName: Oxbow
         UILaunchScreen: {}
         UIRequiresFullScreen: true
-        NSLocalNetworkUsageDescription: Streamplace lets your iPhone or iPad pair with this Apple TV for second-screen chat.
+        NSLocalNetworkUsageDescription: Oxbow lets your iPhone or iPad pair with this Apple TV for second-screen chat.
         NSBonjourServices:
           - _spcompanion._tcp
         UIBackgroundModes:
@@ -53,7 +53,7 @@ targets:
           NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
-            CFBundleURLSchemes: [streamplace-tv]
+            CFBundleURLSchemes: [oxbow-tv]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SP_BUNDLE_PREFIX).tv
@@ -62,7 +62,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "3"
         SP_DEFAULT_NODE_URL: https://stream.place
 
-  StreamplaceCompanion:
+  OxbowRemote:
     type: application
     platform: iOS
     sources:
@@ -74,7 +74,7 @@ targets:
     info:
       path: Apps/Companion/Info.plist
       properties:
-        CFBundleDisplayName: Streamplace
+        CFBundleDisplayName: Oxbow
         UILaunchScreen: {}
         UIBackgroundModes:
           - audio
@@ -87,7 +87,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSLocalNetworkUsageDescription: Streamplace finds your Apple TV on the local network so you can send streams to it and chat while you watch.
+        NSLocalNetworkUsageDescription: Oxbow finds your Apple TV on the local network so you can send streams to it and chat while you watch.
         NSBonjourServices:
           - _spcompanion._tcp
         SPDefaultNodeURL: $(SP_DEFAULT_NODE_URL)
@@ -105,13 +105,13 @@ targets:
         SP_DEFAULT_NODE_URL: https://stream.place
 
   # Drives the TV app with a simulated Siri Remote. Needs no network.
-  StreamplaceTVUITests:
+  OxbowTVUITests:
     type: bundle.ui-testing
     platform: tvOS
     sources:
       - path: Apps/TVUITests
     dependencies:
-      - target: StreamplaceTV
+      - target: OxbowTV
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -119,13 +119,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "3"
 
   # Drives a paired TV's multiview from the phone app. Skips without one.
-  StreamplaceCompanionUITests:
+  OxbowRemoteUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - path: Apps/CompanionUITests
     dependencies:
-      - target: StreamplaceCompanion
+      - target: OxbowRemote
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -133,21 +133,21 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
 
 schemes:
-  StreamplaceTV:
+  OxbowTV:
     build:
       targets:
-        StreamplaceTV: all
+        OxbowTV: all
     run:
       config: Debug
     test:
       config: Debug
-      targets: [StreamplaceTVUITests]
-  StreamplaceCompanion:
+      targets: [OxbowTVUITests]
+  OxbowRemote:
     build:
       targets:
-        StreamplaceCompanion: all
+        OxbowRemote: all
     run:
       config: Debug
     test:
       config: Debug
-      targets: [StreamplaceCompanionUITests]
+      targets: [OxbowRemoteUITests]

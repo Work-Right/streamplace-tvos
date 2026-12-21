@@ -94,13 +94,13 @@ jobs:
       - name: Build tvOS app (simulator)
         run: |
           set -o pipefail
-          xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
+          xcodebuild -project Oxbow.xcodeproj -scheme OxbowTV \
             -destination 'generic/platform=tvOS Simulator' \
             -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build -quiet
 
       - name: Build companion app (simulator)
         run: |
           set -o pipefail
-          xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceCompanion \
+          xcodebuild -project Oxbow.xcodeproj -scheme OxbowRemote \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build -quiet

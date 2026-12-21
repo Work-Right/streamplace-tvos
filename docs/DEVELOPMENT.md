@@ -11,10 +11,10 @@ For upstreaming considerations and Streamplace Apple-account setup notes, see [U
 | Path | Purpose |
 |---|---|
 | `Packages/StreamplaceKit` | Dependency-free Swift 6 package: XRPC/HLS/WHEP API client, chat models/reducer/WebSocket, facet composer, atproto OAuth (PAR + PKCE + DPoP), Keychain session store, and Bonjour/TCP+HMAC companion protocol. |
-| `Apps/TV` | `StreamplaceTV` (tvOS SwiftUI): live browse grid, HLS `AVPlayer`, read-only chat overlay, pairing screen, settings. |
-| `Apps/Companion` | `StreamplaceCompanion` (iOS/iPadOS SwiftUI): live stream viewer (WebRTC WHEP low-latency playback + HLS fallback, PiP in both), VODs, search, follows, chat + moderation, atproto OAuth sign-in, Apple TV pairing and remote. |
+| `Apps/TV` | `OxbowTV` (tvOS SwiftUI): live browse grid, HLS `AVPlayer`, read-only chat overlay, pairing screen, settings. |
+| `Apps/Companion` | `OxbowRemote` (iOS/iPadOS SwiftUI): live stream viewer (WebRTC WHEP low-latency playback + HLS fallback, PiP in both), VODs, search, follows, chat + moderation, atproto OAuth sign-in, Apple TV pairing and remote. |
 | `Apps/Shared` | Shared SwiftUI views and helpers (`Brand.swift`, `ChatMessageRow.swift`, `Playback.swift`, `NodeSettings`). |
-| `project.yml` | XcodeGen specification used to generate `Streamplace.xcodeproj` (the `.xcodeproj` is generated, not committed). |
+| `project.yml` | XcodeGen specification used to generate `Oxbow.xcodeproj` (the `.xcodeproj` is generated, not committed). |
 | `Config/` | `Base.xcconfig` (shared settings + default `SP_BUNDLE_PREFIX`) and `Local.xcconfig.example` (per-developer Team ID / bundle prefix template). |
 | `scripts/` | `sim.sh`, `bundle-ids.sh`, `make-icons.py`, `install-hooks.sh`, `restore-dbs.sh`, `link-shared-dbs.sh`. |
 | `infra/` | Local Docker Streamplace node (`node.sh`), RTMP test-stream pusher (`push-stream.sh`), and self-hosted macOS CI runner setup (`gha-macos-runners/`). |
@@ -68,7 +68,7 @@ Run the hook installer once from the primary checkout (linked worktrees inherit 
 > infra/media/*.mp4
 > ```
 >
-> Never commit `Streamplace.xcodeproj`, `Config/Local.xcconfig`, `build/`, or `infra/data/`.
+> Never commit `Oxbow.xcodeproj`, `Config/Local.xcconfig`, `build/`, or `infra/data/`.
 
 ### 3.2 Configure signing (`Config/Local.xcconfig`)
 
@@ -82,8 +82,8 @@ Edit `Config/Local.xcconfig`:
 
 ```xcconfig
 DEVELOPMENT_TEAM = XXXXXXXXXX
-// Optional: override if your team does not own place.stream
-// SP_BUNDLE_PREFIX = com.example.streamplace
+// Optional: override if your team does not own com.workright.oxbow
+// SP_BUNDLE_PREFIX = com.example.oxbow
 ```
 
 To find your 10-character Team ID from an installed signing certificate:
@@ -94,8 +94,8 @@ security find-certificate -c "Apple Development" -p | openssl x509 -noout -subje
 
 How bundle IDs and OAuth schemes derive from `SP_BUNDLE_PREFIX` (defined in `Config/Base.xcconfig` and read by `scripts/bundle-ids.sh`):
 
-- tvOS bundle ID: `$(SP_BUNDLE_PREFIX).tv` (default `place.stream.tv`)
-- iOS/iPadOS bundle ID: `$(SP_BUNDLE_PREFIX).companion` (default `place.stream.companion`)
+- tvOS bundle ID: `$(SP_BUNDLE_PREFIX).tv` (default `com.workright.oxbow.tv`)
+- iOS/iPadOS bundle ID: `$(SP_BUNDLE_PREFIX).companion` (default `com.workright.oxbow.companion`)
 - The companion app's bundle ID is also registered as a URL scheme in `Apps/Companion/Info.plist` for loopback dev OAuth (`http://127.0.0.1:38080/app-return/<companion bundle id>`).
 
 ### 3.3 Generate the Xcode project
@@ -104,7 +104,7 @@ How bundle IDs and OAuth schemes derive from `SP_BUNDLE_PREFIX` (defined in `Con
 xcodegen generate
 ```
 
-The first build or project open also fetches `https://github.com/stasel/WebRTC` (`158.0.0`) via Swift Package Manager for `StreamplaceCompanion`. `StreamplaceTV` and `StreamplaceKit` do not depend on WebRTC (see [ADR 0004](decisions/0004-webrtc-playback-on-ios.md)).
+The first build or project open also fetches `https://github.com/stasel/WebRTC` (`158.0.0`) via Swift Package Manager for `OxbowRemote`. `OxbowTV` and `StreamplaceKit` do not depend on WebRTC (see [ADR 0004](decisions/0004-webrtc-playback-on-ios.md)).
 
 ---
 
@@ -112,7 +112,7 @@ The first build or project open also fetches `https://github.com/stasel/WebRTC` 
 
 ### 4.1 Quick start with `scripts/sim.sh`
 
-`scripts/sim.sh` regenerates `Streamplace.xcodeproj`, builds the selected scheme(s) into `build/dd`, installs them on booted simulators, and launches them:
+`scripts/sim.sh` regenerates `Oxbow.xcodeproj`, builds the selected scheme(s) into `build/dd`, installs them on booted simulators, and launches them:
 
 ```sh
 scripts/sim.sh
@@ -159,8 +159,8 @@ TV_SIM="Apple TV 4K (3rd generation)" PHONE_SIM="iPhone 16 Pro" scripts/sim.sh
 ### 4.2 Working in Xcode IDE
 
 1. Run `xcodegen generate`.
-2. Open `Streamplace.xcodeproj`.
-3. Choose either the **StreamplaceTV** scheme (with a tvOS simulator) or **StreamplaceCompanion** scheme (with an iOS/iPadOS simulator) and press **Run** (`Cmd+R`).
+2. Open `Oxbow.xcodeproj`.
+3. Choose either the **OxbowTV** scheme (with a tvOS simulator) or **OxbowRemote** scheme (with an iOS/iPadOS simulator) and press **Run** (`Cmd+R`).
 4. Re-run `xcodegen generate` whenever you edit `project.yml` or add/remove/rename source or asset files.
 
 ### 4.3 `DEBUG` Launch Arguments
@@ -254,11 +254,11 @@ cd Packages/StreamplaceKit && SP_LIVE_TESTS=1 swift test --filter liveParAgainst
 `MultiviewRemoteTests` drives the TV app with a simulated Siri Remote and needs no network. `MultiviewLiveTests` builds a multiview from Browse with whatever is live on stream.place, and skips if too little is:
 
 ```sh
-xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
+xcodebuild -project Oxbow.xcodeproj -scheme OxbowTV \
   -destination 'platform=tvOS Simulator,id=<udid>' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO test
 ```
 
-`MultiviewFromPhoneTests` controls a TV from the phone app, and skips without one. First pair the two simulators, then start the TV with four live streams (`-SPMultiview <did,did,did,did>`), then run the same command with `-scheme StreamplaceCompanion` and an iOS simulator. CI compiles the apps but doesn't run the UI tests.
+`MultiviewFromPhoneTests` controls a TV from the phone app, and skips without one. First pair the two simulators, then start the TV with four live streams (`-SPMultiview <did,did,did,did>`), then run the same command with `-scheme OxbowRemote` and an iOS simulator. CI compiles the apps but doesn't run the UI tests.
 
 `ChatComposerTests` (same scheme, iOS simulator) covers sending a message: it leaves the box at once, posts once, and comes back if it fails. It uses `-SPFakeChat`, so it needs no TV, account or network.
 
@@ -295,10 +295,10 @@ You can reproduce the exact CI build locally:
 
 ```sh
 xcodegen generate --quiet
-xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceTV \
+xcodebuild -project Oxbow.xcodeproj -scheme OxbowTV \
   -destination 'generic/platform=tvOS Simulator' \
   -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Streamplace.xcodeproj -scheme StreamplaceCompanion \
+xcodebuild -project Oxbow.xcodeproj -scheme OxbowRemote \
   -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
 ```
@@ -366,7 +366,7 @@ SP_STREAM_NAME=two infra/push-stream.sh # a second stream, with its own key and 
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `.github/workflows/build.yml` | PRs (non-draft) and pushes to `main` touching `Apps/**`, `Packages/**`, `Config/**`, `project.yml`, or `build.yml` | Runs `swift test` in `Packages/StreamplaceKit`, runs `xcodegen generate --quiet`, and compiles both `StreamplaceTV` and `StreamplaceCompanion` for generic simulators (`CODE_SIGNING_ALLOWED=NO`). |
+| `.github/workflows/build.yml` | PRs (non-draft) and pushes to `main` touching `Apps/**`, `Packages/**`, `Config/**`, `project.yml`, or `build.yml` | Runs `swift test` in `Packages/StreamplaceKit`, runs `xcodegen generate --quiet`, and compiles both `OxbowTV` and `OxbowRemote` for generic simulators (`CODE_SIGNING_ALLOWED=NO`). |
 | `.github/workflows/semgrep.yml` | PRs (non-draft) | Runs Semgrep SAST (`p/default`) and uploads SARIF. |
 | `.github/workflows/review-private.yml` / `review-public.yml` | PRs (non-draft) and `/review` comments | Runs PR-Agent automated review. |
 | `.github/workflows/deploy-pages.yml` | Pushes to `main` touching `docs/**` | Publishes `docs/` (the deciduous decision graph viewer) to `gh-pages`. |

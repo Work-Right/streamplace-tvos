@@ -149,8 +149,9 @@ already set. `cf` caches account details in `.cloudflare/` (gitignored).
 
 <!-- One paragraph: what does this project do, who is it for? -->
 
-A native SwiftUI tvOS client for Streamplace (atproto live streaming) plus an
-iOS/iPadOS companion that pairs with the TV over the LAN for second-screen
+**Oxbow** (App Store: "Oxbow for Streamplace"): a native SwiftUI tvOS client
+for Streamplace (atproto live streaming), plus **Oxbow Remote**, an iOS/iPadOS
+companion that pairs with the TV over the LAN for second-screen
 chat and remote control. See `README.md`.
 
 ## Architecture at a glance
@@ -166,9 +167,9 @@ chat and remote control. See `README.md`.
   - Composer: facets.
   - OAuth through the node's oatproxy (PAR + PKCE + DPoP) and `AuthenticatedClient`.
   - Companion protocol: Bonjour + length-prefixed TCP + HMAC pairing (ADR 0003).
-- `Apps/TV`: browse grid, AVPlayer, read-only chat overlay, pairing. Never
+- `Apps/TV` (target `OxbowTV`): browse grid, AVPlayer, read-only chat overlay, pairing. Never
   holds user credentials.
-- `Apps/Companion`: pairing and remote, chat, sign-in (Keychain).
+- `Apps/Companion` (target `OxbowRemote`): pairing and remote, chat, sign-in (Keychain).
 - `Apps/Shared`: UI shared by both apps.
 - Multiview (ADR 0005): rules, geometry and messages in the kit's `Multiview/`;
   `TVAppModel` owns the players (`StreamSession`); the phone's map and chat

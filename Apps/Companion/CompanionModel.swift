@@ -27,7 +27,7 @@ final class CompanionModel {
 
     /// The companion's bundle ID doubles as its OAuth return URL scheme
     /// (registered in Info.plist from PRODUCT_BUNDLE_IDENTIFIER).
-    static let appScheme = Bundle.main.bundleIdentifier ?? "place.stream.companion"
+    static let appScheme = Bundle.main.bundleIdentifier ?? "com.workright.oxbow.companion"
 
     init() {
         let node = NodeSettings.current
