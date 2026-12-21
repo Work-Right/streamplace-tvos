@@ -1,5 +1,13 @@
 [
   {
+    "hash": "9beab9fbd9ac39ea586304ddcda05e3e7eff6ede",
+    "short_hash": "9beab9f",
+    "author": "Bryan Guffey",
+    "date": "2026-12-20T16:05:09-08:00",
+    "message": "feat: rename the apps to Oxbow (ST-58)\n\nThe apps ship on the App Store as \"Oxbow for Streamplace\" (Apple TV) and\n\"Oxbow Remote for Streamplace\" (iPhone/iPad), so they stop calling\nthemselves Streamplace.\n\n- Home-screen names, on-screen text and local-network prompts say Oxbow /\n  Oxbow Remote. \"Streamplace Server\" and other references to the service\n  stay.\n- Xcode project, targets and schemes: Oxbow.xcodeproj, OxbowTV,\n  OxbowRemote and their UI-test bundles; sim.sh, CI and docs follow.\n- TV deep-link scheme streamplace-tv:// becomes oxbow-tv://.\n- Default bundle prefix is now com.workright.oxbow (place.stream is\n  Streamplace's domain). Still a placeholder until the publisher is set.\n- StreamplaceKit, place.stream lexicon IDs and internal UserDefaults\n  keys are unchanged.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 23
+  },
+  {
     "hash": "83a9534b7741fb9d89dac86bb39e2f86a7b3b79c",
     "short_hash": "83a9534",
     "author": "Bryan Guffey",
