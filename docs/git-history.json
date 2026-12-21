@@ -1,5 +1,13 @@
 [
   {
+    "hash": "6bdece1093a01a4bba574d7cf16bb59780c69638",
+    "short_hash": "6bdece1",
+    "author": "Bryan Guffey",
+    "date": "2026-12-20T16:07:28-08:00",
+    "message": "fix: name the phone app \"Oxbow Remote\" on the home screen (ST-58)\n\nThe TV's pairing screen and chat footer send people to \"Oxbow Remote\",\nwhich is also its App Store name, so the icon should say the same.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+    "files_changed": 4
+  },
+  {
     "hash": "9beab9fbd9ac39ea586304ddcda05e3e7eff6ede",
     "short_hash": "9beab9f",
     "author": "Bryan Guffey",
