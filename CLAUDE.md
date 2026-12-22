@@ -216,6 +216,13 @@ self-hosted Tart macOS VMs, started per job on demand (Xcode 27.2;
 `infra/gha-macos-runners/runners.sh status`);
 public repos fall back to hosted `macos-26` (Xcode 26.6).
 
+### Design work on the TV app
+
+Before designing, reviewing or changing UI in `Apps/TV` (or `Apps/Shared` UI
+the TV shows), with or without `/impeccable`, read
+`.claude/skills/tvos-design/SKILL.md`. It overrides Impeccable's iOS rules for
+the TV app.
+
 ### Hot zones
 
 <!--
