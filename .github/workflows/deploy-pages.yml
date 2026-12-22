@@ -45,7 +45,12 @@ jobs:
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
           set -euo pipefail
-          # docs/ as committed (deciduous init commits docs/.nojekyll too).
-          tree="$(git rev-parse "HEAD:docs")"
+          # docs/ as committed (deciduous init commits docs/.nojekyll too),
+          # plus an empty graph when the project doesn't commit its exports:
+          # the viewer shows an error page without one.
+          [ -f docs/graph-data.json ] || echo '{"nodes":[],"edges":[]}' > docs/graph-data.json
+          [ -f docs/git-history.json ] || echo '[]' > docs/git-history.json
+          git add -f docs/graph-data.json docs/git-history.json
+          tree="$(git write-tree --prefix=docs/)"
           commit="$(git commit-tree "$tree" -m "deploy: docs/ from ${SHA}")"
           git push --force origin "${commit}:refs/heads/gh-pages"

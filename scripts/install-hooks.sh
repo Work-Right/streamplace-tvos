@@ -39,7 +39,7 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && cd "$_common_gitdir" && pwd -P)/hooks"
 # Test for the key's PRESENCE via exit code, not for a non-empty value:
 # `core.hooksPath=` (set but empty) still overrides — git resolves it to
 # `./` — while `git config --get` prints an empty string for it.
-# The per-clone setup further down (.gitignore.local, merge driver) doesn't
+# The per-clone setup further down (the .gitignore.local link) doesn't
 # depend on where hooks live, so it still runs; only writing the hooks is
 # skipped, and the script exits non-zero at the end.
 HOOKS_DEAD=""
@@ -233,7 +233,11 @@ fi
 # committed, so point that out. (A public repo that publishes its graph on
 # purpose adds them by hand; see /sync-graph.)
 for _export in docs/graph-data.json docs/git-history.json; do
-    if git ls-files --error-unmatch -- "$_export" >/dev/null 2>&1; then
+    if ! git diff --cached --quiet --diff-filter=AM -- "$_export"; then
+        echo "⚠️  This commit includes $_export (prompts and decision text)."
+        echo "      On a public repo that publishes it. Unless that's intended, undo this commit"
+        echo "      before pushing, then run: git rm --cached $_export"
+    elif git ls-files --error-unmatch -- "$_export" >/dev/null 2>&1; then
         echo "⚠️  $_export is committed, but this hook no longer updates it."
         echo "      Unless you publish the graph on purpose, untrack it once with:"
         echo "      git rm --cached $_export"
@@ -725,26 +729,6 @@ elif [ -e "$LOCAL_IGNORE" ] || [ -h "$EXCLUDE_FILE" ]; then
         echo "     To wire .gitignore.local, back up .git/info/exclude and re-run."
     fi
 fi
-
-# ── Merge drivers for machine-generated exports ──────────────────────
-#
-# Merge drivers live in git CONFIG, not in .gitattributes, so each clone
-# wires them here (same per-clone contract as the exclude symlink above).
-# One custom driver, named in .gitattributes:
-#
-#   keep-ours (deciduous docs exports): only matters in a repo that commits
-#   docs/graph-data.json and docs/git-history.json on purpose, to publish
-#   its graph. `deciduous sync` regenerates them from the local database, so
-#   at merge time the branch's own copy is always an acceptable resolution.
-#   `true` exits 0 leaving %A (ours) in place.
-#
-# (.chainlink/issues-export.json used to have a record-level union driver
-# here. It is no longer committed at all — see ADR 0005 — so there is
-# nothing to merge. Clones wired before that change keep a harmless
-# `merge.chainlink-union.*` entry in .git/config; `git config --unset-all`
-# it if you want a tidy config.)
-(cd "$REPO_ROOT" && git config merge.keep-ours.driver true)
-echo "  ✓ merge driver (keep-ours for docs exports)"
 
 echo ""
 if [ -n "$HOOKS_DEAD" ]; then

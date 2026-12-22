@@ -13,3 +13,5 @@ The export stores **verbatim user prompts**, so it is gitignored and never commi
 5. Stage the exports past the ignore rule: `git add -f docs/graph-data.json docs/git-history.json`
 
 Once that is merged to main, `.github/workflows/deploy-pages.yml` publishes `docs/` to the `gh-pages` branch. The pre-commit hook doesn't refresh the exports, so repeat these steps to update the site.
+
+Once the exports are tracked, the ignore rule no longer protects them: any later `deciduous sync` rewrites them, and a broad `git add` or `git commit -a` would publish new prompts unchecked. Stage files by name, and heed the hook's warning when a commit includes an export.

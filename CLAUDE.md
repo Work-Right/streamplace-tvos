@@ -96,7 +96,14 @@ local sessions get them from both here and `~/.claude/CLAUDE.md`.
   `docs/graph-data.json` and `docs/git-history.json`. The first holds
   verbatim prompts, so both are gitignored and the pre-commit hook leaves
   them alone. Don't `git add -f` them unless Bryan asks to publish the
-  graph (`/sync-graph`). The database backup in R2 is the record.
+  graph (`/sync-graph`). The database backup in R2 is the record. If
+  merging `main` into an older branch stops with a modify/delete conflict
+  on them, resolve it with `git rm --cached` on both, never `git add`. If
+  a commit fails because they are ignored, the clone has an old hook: run
+  `./scripts/install-hooks.sh`.
+- **Cloud-session decisions don't survive.** A claude.ai cloud session's
+  deciduous database is discarded with the sandbox and never backed up.
+  Put decisions that matter in an ADR, the PR body or the tracker.
 - **Changelog merges.** `CHANGELOG.md` uses git's built-in union driver
   (`.gitattributes`), so two branches adding entries merge locally without
   a conflict. If GitHub still shows one, run

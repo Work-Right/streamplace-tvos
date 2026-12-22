@@ -54,6 +54,8 @@ Run the hook installer once from the primary checkout (linked worktrees inherit 
 ```
 
 > [!NOTE]
+> Re-run `./scripts/install-hooks.sh` whenever a pull changes it: git doesn't update installed hooks. A commit refused because `docs/graph-data.json` is ignored means the clone still has the old hook.
+>
 > The repository's `.gitignore` is template-managed. Put machine- or project-specific ignore patterns in a local `.gitignore.local` file (gitignored itself, and symlinked into `.git/info/exclude` by `scripts/install-hooks.sh`). Recommended entries for `.gitignore.local`:
 >
 > ```gitignore
