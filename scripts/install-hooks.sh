@@ -235,8 +235,8 @@ fi
 for _export in docs/graph-data.json docs/git-history.json; do
     if ! git diff --cached --quiet --diff-filter=AM -- "$_export"; then
         echo "⚠️  This commit includes $_export (prompts and decision text)."
-        echo "      On a public repo that publishes it. Unless that's intended, undo this commit"
-        echo "      before pushing, then run: git rm --cached $_export"
+        echo "      On a public repo that publishes it. Unless that's intended, run this before pushing:"
+        echo "      git rm --cached $_export && git commit --amend --no-edit"
     elif git ls-files --error-unmatch -- "$_export" >/dev/null 2>&1; then
         echo "⚠️  $_export is committed, but this hook no longer updates it."
         echo "      Unless you publish the graph on purpose, untrack it once with:"

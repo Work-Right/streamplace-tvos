@@ -98,8 +98,9 @@ local sessions get them from both here and `~/.claude/CLAUDE.md`.
   them alone. Don't `git add -f` them unless Bryan asks to publish the
   graph (`/sync-graph`). The database backup in R2 is the record. If
   merging `main` into an older branch stops with a modify/delete conflict
-  on them, resolve it with `git rm --cached` on both, never `git add`. If
-  a commit fails because they are ignored, the clone has an old hook: run
+  on them, resolve it with
+  `git rm --cached --ignore-unmatch docs/graph-data.json docs/git-history.json`,
+  never `git add`. If a commit fails because they are ignored, the clone has an old hook: run
   `./scripts/install-hooks.sh`.
 - **Cloud-session decisions don't survive.** A claude.ai cloud session's
   deciduous database is discarded with the sandbox and never backed up.
