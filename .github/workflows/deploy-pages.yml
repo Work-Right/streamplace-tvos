@@ -2,8 +2,9 @@
 # (it skips files that already exist, and new-project copies the template
 # first). update-project-from-template overwrites deciduous's original.
 #
-# Publishes docs/ (the decision graph viewer and graph-data.json) to the
-# gh-pages branch. PUBLIC REPOS ONLY: graph-data.json stores verbatim user
+# Publishes docs/ (the decision graph viewer, and graph-data.json if the
+# project commits it; it's gitignored, see /sync-graph) to the gh-pages
+# branch. PUBLIC REPOS ONLY: graph-data.json stores verbatim user
 # prompts and docs/ holds design specs, and on GitHub Free/Team a Pages
 # site is public even when the repo is private. The job's `if` keeps it
 # from publishing a private repo, and making a repo public later turns it on.

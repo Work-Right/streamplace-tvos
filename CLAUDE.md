@@ -92,16 +92,15 @@ local sessions get them from both here and `~/.claude/CLAUDE.md`.
 - **Test environment for hooks.** The pre-push hook runs the test suite
   without `.env`. Variables the tests need go in `.hookenv` (gitignored,
   `KEY=value` lines), which the hook loads first.
-- **Generated-file merges.** The pre-commit hook snapshots the deciduous
-  docs exports into every commit, which would make every PR conflict on
-  them. `.gitattributes` defuses this with per-clone merge drivers
-  (config, not attributes, so `scripts/install-hooks.sh` wires them):
-  the deciduous docs exports use `keep-ours` (safe — deciduous's
-  git-merged event files are the real source of truth; the export
-  regenerates next commit) and `CHANGELOG.md` uses the built-in union
-  driver. Both auto-resolve on `git pull`, no manual step. GitHub cannot
-  run custom drivers server-side, so a PR that still shows conflicts
-  clears with a local `git pull --no-rebase origin main`, then push.
+- **Decision-graph exports are not committed.** `deciduous sync` writes
+  `docs/graph-data.json` and `docs/git-history.json`. The first holds
+  verbatim prompts, so both are gitignored and the pre-commit hook leaves
+  them alone. Don't `git add -f` them unless Bryan asks to publish the
+  graph (`/sync-graph`). The database backup in R2 is the record.
+- **Changelog merges.** `CHANGELOG.md` uses git's built-in union driver
+  (`.gitattributes`), so two branches adding entries merge locally without
+  a conflict. If GitHub still shows one, run
+  `git pull --no-rebase origin main` locally, then push.
 - **Project-specific gitignore.** The shipped `.gitignore` is
   template-managed — `update-project-from-template` overwrites it. Put
   project-only ignore patterns (credentials, build outputs, research
@@ -459,20 +458,19 @@ The `--commit HEAD` flag captures the commit hash and links it to the node. The 
 ### Git History & Deployment
 
 ```bash
-# Export graph AND git history for web viewer
+# Export graph AND git history for the static web viewer
 deciduous sync
 
-# This creates:
+# This creates (gitignored, not committed: they hold verbatim prompts):
 # - docs/graph-data.json (decision graph)
 # - docs/git-history.json (commit info for linked nodes)
 ```
 
-To deploy to GitHub Pages:
-1. `deciduous sync` to export
-2. Push to GitHub
-3. Settings > Pages > Deploy from branch > /docs folder
-
-Your graph will be live at `https://<user>.github.io/<repo>/`
+This repo is public, so committing the exports publishes every prompt in
+them. Only when Bryan asks to publish the graph, follow `/sync-graph`: it
+checks the prompts, adds the files with `git add -f`, and
+`.github/workflows/deploy-pages.yml` publishes `docs/` to the `gh-pages`
+branch once they reach main.
 
 ### Branch-Based Grouping
 
