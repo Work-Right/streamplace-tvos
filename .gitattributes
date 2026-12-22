@@ -1,19 +1,12 @@
-# Machine-generated tracker exports and how they merge.
+# How files that every branch touches merge.
 #
-# The deciduous docs exports are DERIVED artifacts with a mergeable source
-# of truth elsewhere: deciduous syncs multi-user/multi-worktree history
-# through git-merged event files (`deciduous events rebuild`), and the
-# pre-commit hook regenerates these JSONs from the rebuilt database on
-# every commit. So at merge time the branch's own copy is always an
-# acceptable resolution — whichever side git picked would be overwritten
-# by the next commit's fresh export anyway. The `keep-ours` custom driver
-# (wired per-clone by scripts/install-hooks.sh:
-# `git config merge.keep-ours.driver true`) keeps the current branch's
-# version and ends the guaranteed every-PR conflict on these files.
-# Note: custom drivers only run in local merges — GitHub's UI can't use
-# them, so update branches locally when these conflict.
-docs/graph-data.json merge=keep-ours
-docs/git-history.json merge=keep-ours
+# The deciduous docs exports (docs/graph-data.json, docs/git-history.json)
+# are gitignored and normally not committed, so they need no merge driver.
+# A public repo that publishes them should see a conflict: picking a side
+# silently could bring back an older graph. Re-run /sync-graph to resolve it.
+#
+# (Clones wired before this keep a harmless `merge.keep-ours.driver` entry
+# in .git/config.)
 
 # .chainlink/issues-export.json is not committed (ADR 0005) — the pre-commit
 # hook regenerates it and leaves it gitignored; issues.db is backed up to R2

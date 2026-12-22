@@ -30,10 +30,6 @@ Launch the deciduous web server for viewing and navigating the decision graph.
 ## Alternative: Static Hosting
 
 For GitHub Pages or other static hosting (public repos only: `docs/graph-data.json` stores verbatim prompts, so don't publish a private repo's graph):
-```bash
-deciduous sync  # Exports to docs/graph-data.json
-```
-
-Then push to GitHub. On a public repo, `.github/workflows/deploy-pages.yml` publishes `docs/` to the `gh-pages` branch and the graph is viewable at your GitHub Pages URL.
+The exports are gitignored, so publishing is a deliberate step: follow `/sync-graph`. On a public repo, `.github/workflows/deploy-pages.yml` then publishes `docs/` to the `gh-pages` branch and the graph is viewable at your GitHub Pages URL.
 
 $ARGUMENTS

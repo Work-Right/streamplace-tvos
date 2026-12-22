@@ -54,6 +54,8 @@ Run the hook installer once from the primary checkout (linked worktrees inherit 
 ```
 
 > [!NOTE]
+> Re-run `./scripts/install-hooks.sh` whenever a pull changes it: git doesn't update installed hooks. A commit refused because `docs/graph-data.json` is ignored means the clone still has the old hook.
+>
 > The repository's `.gitignore` is template-managed. Put machine- or project-specific ignore patterns in a local `.gitignore.local` file (gitignored itself, and symlinked into `.git/info/exclude` by `scripts/install-hooks.sh`). Recommended entries for `.gitignore.local`:
 >
 > ```gitignore
@@ -369,7 +371,7 @@ SP_STREAM_NAME=two infra/push-stream.sh # a second stream, with its own key and 
 | `.github/workflows/build.yml` | PRs (non-draft) and pushes to `main` touching `Apps/**`, `Packages/**`, `Config/**`, `project.yml`, or `build.yml` | Runs `swift test` in `Packages/StreamplaceKit`, runs `xcodegen generate --quiet`, and compiles both `StreamplaceTV` and `StreamplaceCompanion` for generic simulators (`CODE_SIGNING_ALLOWED=NO`). |
 | `.github/workflows/semgrep.yml` | PRs (non-draft) | Runs Semgrep SAST (`p/default`) and uploads SARIF. |
 | `.github/workflows/review-private.yml` / `review-public.yml` | PRs (non-draft) and `/review` comments | Runs PR-Agent automated review. |
-| `.github/workflows/deploy-pages.yml` | Pushes to `main` touching `docs/**` | Publishes `docs/` (the deciduous decision graph viewer) to `gh-pages`. |
+| `.github/workflows/deploy-pages.yml` | Pushes to `main` touching `docs/**` | Publishes `docs/` (the deciduous decision graph viewer, without graph data: the exports aren't committed) to `gh-pages`. |
 
 For private repositories under `Work-Right`, `build.yml` dispatches on-demand Tart macOS VMs (`infra/gha-macos-runners/runners.sh`, `macos-tahoe-xcode:27.2`); public repositories fall back to GitHub-hosted `macos-26` (Xcode 26.6).
 

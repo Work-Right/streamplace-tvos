@@ -109,6 +109,11 @@ logs/
 # checkout.
 .deciduous/*
 !.deciduous/.gitkeep
+# `deciduous sync` exports. graph-data.json holds verbatim prompts, so they
+# are NOT committed; the DB backup in R2 is the off-machine copy. A public
+# repo that publishes its graph on purpose adds them with `git add -f`.
+docs/graph-data.json
+docs/git-history.json
 
 # ── Chainlink local state ──────────────────────────────────────────
 # issues.db is covered by *.db above. issues-export.json is the JSON the
