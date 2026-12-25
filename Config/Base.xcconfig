@@ -7,6 +7,6 @@ CODE_SIGN_STYLE = Automatic
 // Bundle IDs are $(SP_BUNDLE_PREFIX).tv and $(SP_BUNDLE_PREFIX).companion. The
 // companion's bundle ID is also its OAuth return URL scheme, so a node serving
 // sign-in for it needs --app-bundle-id $(SP_BUNDLE_PREFIX).companion.
-SP_BUNDLE_PREFIX = place.stream
+SP_BUNDLE_PREFIX = com.workright.oxbow
 
 #include? "Local.xcconfig"

@@ -1,5 +1,9 @@
 # Upstreaming notes (for Streamplace maintainers)
 
+> **Historical.** On 2026-12-20 the plan changed: the apps now ship on their own
+> as **Oxbow for Streamplace** (ST-58), not merged into `streamplace/streamplace`.
+> The account and node-setup notes below still apply to whoever publishes them.
+
 This repo is a native tvOS app and an iOS/iPadOS companion for Streamplace,
 built in `Work-Right/streamplace-tvos`. The aim is to offer it to
 `streamplace/streamplace`. These notes are for whoever reviews and merges it

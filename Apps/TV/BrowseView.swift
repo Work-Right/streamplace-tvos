@@ -36,7 +36,7 @@ struct BrowseView: View {
         HStack(alignment: .center, spacing: 20) {
             LogoMark(size: 56)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Streamplace").font(.title2).fontWeight(.bold)
+                Text("Oxbow").font(.title2).fontWeight(.bold)
                 Text(model.nodeURL.host() ?? model.nodeURL.absoluteString)
                     .font(.caption)
                     .foregroundStyle(.secondary)

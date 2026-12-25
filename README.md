@@ -1,9 +1,12 @@
-# Streamplace for Apple TV + second-screen companion
+# Oxbow for Streamplace
 
-A native tvOS app for [Streamplace](https://stream.place) live streams, plus an
-iOS/iPadOS companion app that pairs with the TV over the local network and
-handles chat: it reads along with what the TV is playing, sends messages as
-your atproto account, and works as a remote.
+**Oxbow** is a native tvOS app for [Streamplace](https://stream.place) live
+streams, plus **Oxbow Remote**, an iOS/iPadOS companion app that pairs with
+the TV over the local network and handles chat: it reads along with what the TV
+is playing, sends messages as your atproto account, and works as a remote.
+
+Oxbow is an independent app built on Streamplace's open protocol. The name is
+used with the Streamplace team's permission; it isn't the official Streamplace app.
 
 ```
 ┌──────────── Apple TV ────────────┐        ┌────────── iPhone / iPad ──────────┐
@@ -30,7 +33,7 @@ your atproto account, and works as a remote.
 | `infra/` | Local Streamplace node in Docker, RTMP test-stream pusher, and self-hosted macOS CI runners. |
 | `scripts/` | `sim.sh` (build and run in simulators or on devices), `make-icons.py` (icon assets), `install-hooks.sh`. |
 | `docs/DEVELOPMENT.md` | Full guide to local setup, building, testing, and local node workflows. |
-| `docs/UPSTREAMING.md` | Notes for merging into `streamplace/streamplace`: account-specific settings, Apple-account setup, open questions. |
+| `docs/UPSTREAMING.md` | Historical: notes from when this was meant to merge into `streamplace/streamplace`. Oxbow now ships on its own. |
 | `docs/decisions/` | ADRs — [0002](docs/decisions/0002-native-swiftui-over-react-native-tvos.md) why native, [0003](docs/decisions/0003-companion-protocol.md) companion protocol and threat model, [0004](docs/decisions/0004-webrtc-playback-on-ios.md) WebRTC playback on iOS, [0005](docs/decisions/0005-multiview.md) multiview, [0006](docs/decisions/0006-tvos-picture-in-picture.md) Picture in Picture on Apple TV. |
 
 ## Requirements
@@ -44,7 +47,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for complete setup, development, 
 
 ```sh
 ./scripts/install-hooks.sh           # once per clone (from primary checkout)
-xcodegen generate                    # creates Streamplace.xcodeproj
+xcodegen generate                    # creates Oxbow.xcodeproj
 scripts/sim.sh                       # build + launch TV and phone simulators against stream.place
 ```
 
@@ -102,7 +105,7 @@ open another app. The stream stays in the corner, silent while a show plays.
 
 - **Captions** turn on by themselves in the small window, if the stream has any.
 - **Phone:** stays connected as the remote. Play another stream to switch the
-  window to it. Stop closes the window, and then you need to open Streamplace on
+  window to it. Stop closes the window, and then you need to open Oxbow on
   the TV to start again.
 - **Multiview** doesn't have Picture in Picture.
 
