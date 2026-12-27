@@ -307,7 +307,7 @@ xcodebuild -project Oxbow.xcodeproj -scheme OxbowRemote \
 
 ### 6.3 Regenerating icons & accent colors
 
-App icons (tvOS layered `.imagestack` + Top Shelf assets, iOS `1024x1024` `AppIcon`, and `AccentColor`) are generated from the Oxbow mark in `scripts/make-icons.py`. The iOS icon also gets dark and tinted versions. The mark and palette are repeated in `Apps/Shared/Brand.swift` (`OxbowMark`, `Brand`), so change both together:
+App icons (tvOS layered `.imagestack` + Top Shelf assets, iOS `1024x1024` `AppIcon` and `AccentColor`) are generated from the Oxbow mark in `scripts/make-icons.py`. The iOS icon also gets dark and tinted versions. The mark and palette are repeated in `Apps/Shared/Brand.swift` (`OxbowMark`, `Brand`), so change both together:
 
 ```sh
 python3 -I scripts/make-icons.py

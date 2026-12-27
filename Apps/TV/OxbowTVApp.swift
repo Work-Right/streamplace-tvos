@@ -16,7 +16,8 @@ struct OxbowTVApp: App {
             root
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Brand.link)
+                // No tint: a tinted button gets white text on the tint when focused, too faint on
+                // pink or blue. Untinted ones use the system's white focus with dark text.
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

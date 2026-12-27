@@ -104,7 +104,6 @@ def tv():
         {"filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"},
         {"filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"},
     ]})
-    accent(cat, light=SKY)
 
 
 def ios():
@@ -131,15 +130,14 @@ def ios():
     accent(cat, light=LINK_LIGHT, dark=SKY)
 
 
-def accent(cat, light, dark=None):
-    """The app-wide tint (`Brand.link`), for system UI that doesn't see SwiftUI's `.tint`."""
+def accent(cat, light, dark):
+    """The companion's tint (`Brand.link`), for system UI that doesn't see SwiftUI's `.tint`. The TV has none."""
     def color(value):
         r, g, b = (int(value[i:i + 2], 16) / 255 for i in (1, 3, 5))
         return {"color-space": "srgb", "components": {"red": f"{r:.3f}", "green": f"{g:.3f}", "blue": f"{b:.3f}", "alpha": "1.000"}}
 
-    colors = [{"idiom": "universal", "color": color(light)}]
-    if dark:
-        colors.append({"idiom": "universal", "color": color(dark), "appearances": [{"appearance": "luminosity", "value": "dark"}]})
+    colors = [{"idiom": "universal", "color": color(light)},
+              {"idiom": "universal", "color": color(dark), "appearances": [{"appearance": "luminosity", "value": "dark"}]}]
     write_json(os.path.join(cat, "AccentColor.colorset", "Contents.json"), {"colors": colors, "info": INFO})
 
 
