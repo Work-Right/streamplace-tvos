@@ -6,7 +6,7 @@
 #
 # Hooks installed:
 #   pre-commit  — blocks main commits; runs format check; auto-exports
-#                 chainlink issues + deciduous graph; backs up DBs to S3
+#                 chainlink issues; backs up DBs to S3
 #   pre-push    — blocks main pushes; runs full lint + tests
 #   pre-merge-commit — blocks merge commits on main
 #
@@ -39,7 +39,7 @@ HOOKS_DIR="$(cd "$REPO_ROOT" && cd "$_common_gitdir" && pwd -P)/hooks"
 # Test for the key's PRESENCE via exit code, not for a non-empty value:
 # `core.hooksPath=` (set but empty) still overrides — git resolves it to
 # `./` — while `git config --get` prints an empty string for it.
-# The per-clone setup further down (.gitignore.local, merge driver) doesn't
+# The per-clone setup further down (the .gitignore.local link) doesn't
 # depend on where hooks live, so it still runs; only writing the hooks is
 # skipped, and the script exits non-zero at the end.
 HOOKS_DEAD=""
@@ -69,8 +69,8 @@ cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 # Rules:
 #   1. Block commits directly to main (use a feature branch + PR)
 #   2. Run language-specific format check on staged files
-#   3. Always: export chainlink issues (chainlink projects only) + sync
-#      deciduous graph into the commit
+#   3. Always: export chainlink issues (chainlink projects only; not
+#      committed). The deciduous graph exports aren't committed either
 #   4. Always: upload the .db files to S3-compatible storage (if configured):
 #      deciduous always, chainlink's issues.db only when the tracker is chainlink
 #
@@ -185,108 +185,6 @@ if [ -f "$REPO_ROOT/pyproject.toml" ] || [ -f "$REPO_ROOT/ruff.toml" ]; then
     fi
 fi
 
-# ── Helper: skip an export add if it would clobber committed content ─
-# When a worktree lacks the underlying .db source (e.g. a fresh clone,
-# cloud sandbox, or ephemeral worktree), running `chainlink export` /
-# `deciduous sync` produces a valid-shape but *empty* JSON. Adding that
-# to the commit silently overwrites HEAD's rich version. This helper
-# compares the item count at $2 (e.g. "issues", "nodes") between the
-# fresh file and HEAD — if fresh has 0 but HEAD has some, we treat it
-# as a worktree without state and preserve HEAD's version.
-#
-# Args: $1 = repo-relative path, $2 = top-level JSON key (list-typed)
-# Returns 0 (true) if adding would clobber; 1 (false) if safe to add; 2 if
-# the export is empty or invalid and either HEAD doesn't track the file at
-# all or the index doesn't have it (untracked, or `git rm`'d): nothing worth
-# committing, so leave it unstaged (a project whose main has no exports yet
-# would otherwise get empty ones in every PR, and a `git rm` of committed
-# empty exports would be undone by the regenerated copies).
-# Requires python3; degrades to always-safe-to-add if python3 missing.
-_would_clobber() {
-    # $1 = path, $2 = the list to count: a top-level key, or "." when the
-    # whole document is the list (git-history.json).
-    local path="$1" key="$2"
-    [ -f "$REPO_ROOT/$path" ] || return 1  # nothing to add anyway
-    command -v python3 >/dev/null 2>&1 || return 1
-
-    # NB: using `python3 -c '...'` (not `python3 - <<HEREDOC`) so that
-    # stdin stays available for the piped `git show` in the second call.
-    # A heredoc on `python3 -` would clobber the pipe.
-    #
-    # fresh_count semantics:
-    #   >0  → fresh export has content, safe to add
-    #    0  → fresh export is a valid-shape but empty JSON (worktree may
-    #         lack the .db source) → check HEAD before deciding
-    #   -1  → fresh file is unreadable, malformed, truncated, or otherwise
-    #         invalid — the `except Exception` catches any load / decode /
-    #         type failure. Treat the same as 0: check HEAD; if HEAD has
-    #         real content, preserve it rather than committing garbage on
-    #         top of it.
-    local fresh_count committed_count
-    fresh_count=$(python3 -c '
-import json, sys
-try:
-    d = json.load(open(sys.argv[1]))
-    v = d if sys.argv[2] == "." else d.get(sys.argv[2], [])
-    print(len(v) if isinstance(v, list) else 0)
-except Exception:
-    print(-1)
-' "$REPO_ROOT/$path" "$key" 2>/dev/null || echo -1)
-
-    # Fresh has verifiable content → safe to add.
-    if [ "$fresh_count" != "0" ] && [ "$fresh_count" != "-1" ]; then
-        return 1
-    fi
-    # Not in the index: the user removed it (or never added it). An empty
-    # regenerated copy is no reason to put it back.
-    git cat-file -e ":$path" 2>/dev/null || return 2
-    git cat-file -e "HEAD:$path" 2>/dev/null || return 2
-
-    committed_count=$(git show "HEAD:$path" 2>/dev/null | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-    v = d if sys.argv[1] == "." else d.get(sys.argv[1], [])
-    print(len(v) if isinstance(v, list) else 0)
-except Exception:
-    print(-1)
-' "$key" 2>/dev/null || echo -1)
-
-    # HEAD empty, missing, or itself unparseable → nothing to preserve.
-    # (`committed_count -le 0` matches both 0 and -1, and -eq'ing against a
-    #  potentially-empty string is why the `${committed_count:-0}` default.)
-    if ! [ "${committed_count:-0}" -gt 0 ] 2>/dev/null; then
-        return 1
-    fi
-
-    # Would clobber (either fresh is empty-but-valid, or fresh is
-    # invalid/unreadable and we refuse to overwrite HEAD with
-    # unverifiable data). Restore working tree so the file that lands
-    # matches HEAD.
-    git checkout HEAD -- "$path" 2>/dev/null || true
-    return 0
-}
-
-# Remove `$1` from the index if the staged copy's list (`$2`, as in
-# _would_clobber) is empty or unreadable. `-f`: the staged copy may differ
-# from the regenerated file (whitespace), which plain `rm --cached` refuses.
-_unstage_if_empty() {
-    local path="$1" key="$2" staged
-    git cat-file -e ":$path" 2>/dev/null || return 0
-    staged=$(git show ":$path" 2>/dev/null | python3 -c '
-import json, sys
-try:
-    d = json.load(sys.stdin)
-    v = d if sys.argv[1] == "." else d.get(sys.argv[1], [])
-    print(len(v) if isinstance(v, list) else 0)
-except Exception:
-    print(0)
-' "$key" 2>/dev/null || echo 0)
-    if [ "${staged:-0}" = 0 ]; then
-        git rm --cached -f --quiet -- "$path" >/dev/null 2>&1 || true
-    fi
-}
-
 # ── 3. Export chainlink issues ───────────────────────────────────────
 if [ "$TRACKER" != chainlink ]; then
     : # Jira (or unknown) tracker: no chainlink export. Jira is the record.
@@ -302,10 +200,7 @@ elif (cd "$REPO_ROOT" && chainlink export --format json -o .chainlink/issues-exp
     #
     # `git check-ignore --no-index` asks "do the ignore rules cover this?"
     # rather than "is it tracked?", so the answer stays correct even if the
-    # file is re-added to the index by accident. No _would_clobber guard
-    # here, unlike the graph-data.json branch below — that guard protects a
-    # COMMITTED file from being overwritten by an empty export, and this
-    # file is not committed.
+    # file is re-added to the index by accident.
     if (cd "$REPO_ROOT" && git check-ignore -q --no-index .chainlink/issues-export.json); then
         # A project generated before ADR 0005 still has the export in its
         # index; the ignore rule alone does not untrack it, so it would sit
@@ -329,37 +224,25 @@ else
     echo "⚠️  Chainlink export failed (non-blocking)"
 fi
 
-# ── 4. Sync deciduous decision graph ────────────────────────────────
-echo "📦 Pre-commit: syncing decision graph..."
-if (cd "$REPO_ROOT" && deciduous sync 2>/dev/null); then
-    if [ -f "$REPO_ROOT/docs/graph-data.json" ]; then
-        _rc=0; _would_clobber "docs/graph-data.json" "nodes" || _rc=$?
-        case $_rc in
-            0) echo "⚠️  Skipping graph-data.json: fresh export empty or invalid but HEAD has content (worktree may lack .deciduous/deciduous.db, or the export was truncated/corrupt). Committed version preserved." ;;
-            2) # Also undo a `git add -A` that staged it since (when HEAD has no copy),
-               # if what's staged is empty too; staged real content stays.
-               _unstage_if_empty "docs/graph-data.json" "nodes"
-               echo "⏭️  Not staging graph-data.json: the export is empty and the file isn't committed yet (or was removed from the index)." ;;
-            *) git add docs/graph-data.json ;;
-        esac
+# ── 4. Decision graph exports are not committed ─────────────────────
+# `deciduous sync` writes docs/graph-data.json, which holds verbatim user
+# prompts, and docs/git-history.json. Both are gitignored and this hook
+# neither regenerates nor stages them: on a public repo that would publish
+# every prompt unreviewed. The record is .deciduous/deciduous.db, which
+# step 5 backs up. The ignore rule doesn't untrack a file that is already
+# committed, so point that out. (A public repo that publishes its graph on
+# purpose adds them by hand; see /sync-graph.)
+for _export in docs/graph-data.json docs/git-history.json; do
+    if ! git diff --cached --quiet --diff-filter=AM -- "$_export"; then
+        echo "⚠️  This commit includes $_export (prompts and decision text)."
+        echo "      On a public repo that publishes it. Unless that's intended, run this before pushing:"
+        echo "      git rm --cached $_export && git commit --amend --no-edit"
+    elif git ls-files --error-unmatch -- "$_export" >/dev/null 2>&1; then
+        echo "⚠️  $_export is committed, but this hook no longer updates it."
+        echo "      Unless you publish the graph on purpose, untrack it once with:"
+        echo "      git rm --cached $_export"
     fi
-    # git-history.json is derived from git log, not from .deciduous state,
-    # so it's not at clobber risk in an empty-state worktree.
-    if [ -f "$REPO_ROOT/docs/git-history.json" ]; then
-        _rc=0; _would_clobber "docs/git-history.json" "." || _rc=$?
-        case $_rc in
-            0) echo "⚠️  Skipping git-history.json: fresh export empty or invalid but HEAD has content (worktree may lack .deciduous/deciduous.db). Committed version preserved." ;;
-            2) # Also undo a `git add -A` that staged it since (when HEAD has no copy),
-               # if what's staged is empty too; staged real content stays.
-               _unstage_if_empty "docs/git-history.json" "."
-               echo "⏭️  Not staging git-history.json: the export is empty and the file isn't committed yet (or was removed from the index)." ;;
-            *) git add docs/git-history.json ;;
-        esac
-    fi
-    echo "✅ Decision graph synced"
-else
-    echo "⚠️  Deciduous sync failed (non-blocking)"
-fi
+done
 
 # ── 5. Upload DBs to S3-compatible blob storage ─────────────────────
 # A claude.ai cloud session's DBs start empty and never sync back (see the
@@ -846,26 +729,6 @@ elif [ -e "$LOCAL_IGNORE" ] || [ -h "$EXCLUDE_FILE" ]; then
         echo "     To wire .gitignore.local, back up .git/info/exclude and re-run."
     fi
 fi
-
-# ── Merge drivers for machine-generated exports ──────────────────────
-#
-# Merge drivers live in git CONFIG, not in .gitattributes, so each clone
-# wires them here (same per-clone contract as the exclude symlink above).
-# One custom driver, named in .gitattributes:
-#
-#   keep-ours (deciduous docs exports): the pre-commit hook regenerates
-#   docs/graph-data.json and docs/git-history.json from the local database
-#   on every commit, and deciduous's git-merged event files are the real
-#   source of truth — so at merge time the branch's own copy is always an
-#   acceptable resolution. `true` exits 0 leaving %A (ours) in place.
-#
-# (.chainlink/issues-export.json used to have a record-level union driver
-# here. It is no longer committed at all — see ADR 0005 — so there is
-# nothing to merge. Clones wired before that change keep a harmless
-# `merge.chainlink-union.*` entry in .git/config; `git config --unset-all`
-# it if you want a tidy config.)
-(cd "$REPO_ROOT" && git config merge.keep-ours.driver true)
-echo "  ✓ merge driver (keep-ours for docs exports)"
 
 echo ""
 if [ -n "$HOOKS_DEAD" ]; then
