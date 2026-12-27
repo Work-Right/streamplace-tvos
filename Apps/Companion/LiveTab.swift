@@ -30,6 +30,7 @@ struct LiveTab: View {
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
+            .brandBackground()
             .navigationTitle(section.rawValue)
             #if DEBUG
             // -SPSection videos: start on Videos. -SPOpenVideo latest|<at-uri>: open a video.
@@ -48,7 +49,7 @@ struct LiveTab: View {
                     if let tv = model.companion.connectedTVName {
                         Label(tv, systemImage: "appletv.fill")
                             .labelStyle(.iconOnly)
-                            .foregroundStyle(Brand.accent)
+                            .foregroundStyle(Brand.link)
                             .accessibilityLabel("Connected to \(tv)")
                     }
                 }
@@ -138,7 +139,7 @@ struct StreamCard: View {
                     HStack(spacing: 6) {
                         Text(avatar?.name ?? "@\(stream.author.handle)")
                         if let activity = stream.activityLabel {
-                            Text("· \(activity)").foregroundStyle(Brand.accent)
+                            Text("· \(activity)").foregroundStyle(Brand.link)
                         }
                     }
                     .font(.caption)

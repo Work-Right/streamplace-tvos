@@ -8,7 +8,7 @@ _sp_prefix_from() {
 }
 SP_BUNDLE_PREFIX="${SP_BUNDLE_PREFIX:-$(_sp_prefix_from "$_sp_root/Config/Local.xcconfig")}"
 SP_BUNDLE_PREFIX="${SP_BUNDLE_PREFIX:-$(_sp_prefix_from "$_sp_root/Config/Base.xcconfig")}"
-SP_BUNDLE_PREFIX="${SP_BUNDLE_PREFIX:-place.stream}"
+SP_BUNDLE_PREFIX="${SP_BUNDLE_PREFIX:-com.workright.oxbow}"
 TV_BUNDLE_ID="$SP_BUNDLE_PREFIX.tv"
 COMPANION_BUNDLE_ID="$SP_BUNDLE_PREFIX.companion"
 unset _sp_root

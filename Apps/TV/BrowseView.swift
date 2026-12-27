@@ -17,7 +17,11 @@ struct BrowseView: View {
             .padding(.horizontal, 80)
             .padding(.vertical, 40)
         }
-        .background(Brand.background.ignoresSafeArea())
+        .background {
+            Brand.background
+                .overlay { RadialGradient(colors: [Brand.glow, Brand.glow.opacity(0)], center: .topLeading, startRadius: 0, endRadius: 1300) }
+                .ignoresSafeArea()
+        }
         .sheet(isPresented: $showPairing) { PairingView().environment(model) }
         #if DEBUG
         .onAppear { if UserDefaults.standard.bool(forKey: "SPShowPairing") { showPairing = true } }
@@ -34,9 +38,9 @@ struct BrowseView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 20) {
-            LogoMark(size: 56)
+            OxbowMark(size: 64)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Streamplace").font(.title2).fontWeight(.bold)
+                Text("Oxbow").font(.title2).fontWeight(.bold)
                 Text(model.nodeURL.host() ?? model.nodeURL.absoluteString)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -170,8 +174,8 @@ struct StreamThumbnail: View {
                     image.resizable().scaledToFill()
                 default:
                     ZStack {
-                        LinearGradient(colors: [Brand.accent.opacity(0.5), Brand.background], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        StreamplaceLogo().fill(style: FillStyle(eoFill: true)).foregroundStyle(.white.opacity(0.25)).frame(width: 72, height: 72)
+                        LinearGradient(colors: [Brand.glow, Brand.background], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        OxbowMark(size: 72, tint: .white.opacity(0.25))
                     }
                 }
             }
@@ -215,7 +219,7 @@ struct StreamCard<MenuItems: View>: View {
                 Text(stream.title).font(.callout).fontWeight(.semibold).lineLimit(2)
                 Text(avatar?.name ?? "@\(stream.author.handle)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if let activity = stream.activityLabel {
-                    Text(activity).font(.caption2).foregroundStyle(Brand.accent).lineLimit(1)
+                    Text(activity).font(.caption2).foregroundStyle(Brand.link).lineLimit(1)
                 }
             }
         }
@@ -251,7 +255,7 @@ struct FeaturedStreamCard<MenuItems: View>: View {
                 }
                 Text(stream.title).font(.title3).fontWeight(.bold).lineLimit(3)
                 if let activity = stream.activityLabel {
-                    Label(activity, systemImage: "sparkles").font(.callout).foregroundStyle(Brand.accent)
+                    Label(activity, systemImage: "sparkles").font(.callout).foregroundStyle(Brand.link)
                 }
                 if !stream.record.displayTags.isEmpty {
                     Text(stream.record.displayTags.prefix(4).map { "#\($0)" }.joined(separator: "  "))

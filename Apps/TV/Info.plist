@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Streamplace</string>
+	<string>Oxbow</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,7 +25,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>streamplace-tv</string>
+				<string>oxbow-tv</string>
 			</array>
 		</dict>
 	</array>
@@ -41,7 +41,7 @@
 		<string>_spcompanion._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Streamplace lets your iPhone or iPad pair with this Apple TV for second-screen chat.</string>
+	<string>Oxbow lets your iPhone or iPad pair with this Apple TV for second-screen chat.</string>
 	<key>SPDefaultNodeURL</key>
 	<string>$(SP_DEFAULT_NODE_URL)</string>
 	<key>UIBackgroundModes</key>

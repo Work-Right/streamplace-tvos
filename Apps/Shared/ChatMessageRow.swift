@@ -15,14 +15,14 @@ struct ChatMessageRow: View {
     /// A notice from the app itself, such as viewers arriving by teleport.
     private var systemNotice: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "sparkles").foregroundStyle(Brand.accent)
+            Image(systemName: "sparkles").foregroundStyle(Brand.link)
             Text(message.record.text).fontWeight(.semibold)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Brand.accent.opacity(0.28), Brand.live.opacity(0.12)],
+        .background(LinearGradient(colors: [Brand.accent.opacity(0.28), Brand.sky.opacity(0.12)],
                                    startPoint: .leading, endPoint: .trailing),
                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
@@ -73,10 +73,10 @@ extension Badge {
 
     var tint: Color {
         switch kind {
-        case "streamer": Brand.live
+        case "streamer": Brand.accentText
         case "mod", "moderator": .green
         case "vip": .yellow
-        default: Brand.accent
+        default: Brand.link
         }
     }
 }

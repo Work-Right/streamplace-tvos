@@ -1,38 +1,44 @@
 #!/usr/bin/env python3
-"""Generate the app icon asset catalogs from the Streamplace mark.
+"""Generate the app icon asset catalogs from the Oxbow mark.
 
 Writes Apps/TV/Assets.xcassets (tvOS layered brand assets + top shelf) and
-Apps/Companion/Assets.xcassets (iOS single-size AppIcon). Needs rsvg-convert.
+Apps/Companion/Assets.xcassets (iOS single-size AppIcon, with
+dark and tinted versions). Needs rsvg-convert.
 Run: python3 -I scripts/make-icons.py
 """
 import json, os, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ACCENT = "#BD6E86"
-BG_TOP, BG_BOTTOM = "#1B1418", "#0C0C0F"
-# The mark in an 18x18 box: rounded square with two slanted bars cut out (even-odd).
-MARK = ("M3.5 0H14.5A3.5 3.5 0 0 1 18 3.5V14.5A3.5 3.5 0 0 1 14.5 18H3.5A3.5 3.5 0 0 1 0 14.5V3.5A3.5 3.5 0 0 1 3.5 0Z"
-        "M7.2 2.4L7.2 8.8L18 6.1L18 5.1Z M10.8 15.6L10.8 9.2L0 11.9L0 12.9Z")
+# The palette and the mark also live in Apps/Shared/Brand.swift; change both together.
+PINK, SKY = "#FF5FA2", "#4FC3FF"
+LINK_LIGHT = "#00629B"  # SKY, darkened to be readable as text in light mode
+BG_TOP, BG_BOTTOM = "#3A1140", "#12061A"
+# The mark in a 100x100 box: a river running past the lake it left behind.
+RIVER = "M5 89C20 78 32 97 50 88C68 79 80 98 95 87"
+LAKE = "M31.34 64.76A31 31 0 1 1 68.66 64.76"
+PLAY = "M42.6 27.4L61.5 40L42.6 52.6Z"
 
 
 def background(w, h):
-    return (f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
+    return (f'<defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1">'
             f'<stop offset="0" stop-color="{BG_TOP}"/><stop offset="1" stop-color="{BG_BOTTOM}"/>'
             f'</linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/>')
 
 
-def mark(w, h, frac, dx=0.0):
+def mark(w, h, frac, dx=0.0, lake=PINK, river=SKY):
     size = min(w, h) * frac
-    s = size / 18
     x = (w - size) / 2 + dx * w
     y = (h - size) / 2
-    return f'<path transform="translate({x:.2f} {y:.2f}) scale({s:.4f})" fill="{ACCENT}" fill-rule="evenodd" d="{MARK}"/>'
+    return (f'<g transform="translate({x:.2f} {y:.2f}) scale({size / 100:.4f})" fill="none" stroke-linecap="round" stroke-linejoin="round">'
+            f'<path d="{RIVER}" stroke="{river}" stroke-width="10"/>'
+            f'<path d="{LAKE}" stroke="{lake}" stroke-width="14"/>'
+            f'<path d="{PLAY}" fill="{lake}" stroke="{lake}" stroke-width="6.3"/></g>')
 
 
 def wordmark(w, h, size_frac, x_frac):
     fs = h * size_frac
     return (f'<text x="{w * x_frac:.1f}" y="{h / 2 + fs * 0.35:.1f}" font-family="SF Pro Display, Helvetica Neue, Helvetica, Arial"'
-            f' font-weight="700" font-size="{fs:.1f}" fill="#FFFFFF">Streamplace</text>')
+            f' font-weight="700" font-size="{fs:.1f}" fill="#FFFFFF">Oxbow</text>')
 
 
 def render(svg_body, w, h, out):
@@ -69,7 +75,7 @@ def image_set(dirpath, idiom, sizes, body):
 def layered_icon(stack_dir, sizes):
     """tvOS image stack: an opaque back layer and a front layer with the mark (parallax)."""
     # Listed front-to-back; the last (back) layer must be fully opaque.
-    layers = [("Front", lambda w, h: mark(w, h, 0.62)),
+    layers = [("Front", lambda w, h: mark(w, h, 0.66)),
               ("Back", lambda w, h: background(w, h))]
     write_json(os.path.join(stack_dir, "Contents.json"),
                {"info": INFO, "layers": [{"filename": f"{n}.imagestacklayer"} for n, _ in layers]})
@@ -98,7 +104,6 @@ def tv():
         {"filename": "Top Shelf Image Wide.imageset", "idiom": "tv", "role": "top-shelf-image-wide", "size": "2320x720"},
         {"filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"},
     ]})
-    accent(cat)
 
 
 def ios():
@@ -107,17 +112,33 @@ def ios():
     shutil.rmtree(icon, ignore_errors=True)
     write_json(os.path.join(cat, "Contents.json"), {"info": INFO})
     os.makedirs(icon)
-    render(background(1024, 1024) + mark(1024, 1024, 0.56), 1024, 1024, os.path.join(icon, "AppIcon.png"))
-    write_json(os.path.join(icon, "Contents.json"), {"images": [
-        {"filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": INFO})
-    accent(cat)
+    # Dark is transparent (iOS supplies the backdrop); tinted is greyscale, which iOS colours.
+    versions = [
+        ("AppIcon.png", None, background(1024, 1024) + mark(1024, 1024, 0.64)),
+        ("AppIcon-Dark.png", "dark", mark(1024, 1024, 0.64)),
+        ("AppIcon-Tinted.png", "tinted",
+         '<rect width="1024" height="1024" fill="#000"/>' + mark(1024, 1024, 0.64, lake="#FFFFFF", river="#A6A6A6")),
+    ]
+    images = []
+    for name, appearance, body in versions:
+        render(body, 1024, 1024, os.path.join(icon, name))
+        image = {"filename": name, "idiom": "universal", "platform": "ios", "size": "1024x1024"}
+        if appearance:
+            image["appearances"] = [{"appearance": "luminosity", "value": appearance}]
+        images.append(image)
+    write_json(os.path.join(icon, "Contents.json"), {"images": images, "info": INFO})
+    accent(cat, light=LINK_LIGHT, dark=SKY)
 
 
-def accent(cat):
-    r, g, b = (int(ACCENT[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    write_json(os.path.join(cat, "AccentColor.colorset", "Contents.json"), {"colors": [{"idiom": "universal", "color": {
-        "color-space": "srgb", "components": {"red": f"{r:.3f}", "green": f"{g:.3f}", "blue": f"{b:.3f}", "alpha": "1.000"}}}],
-        "info": INFO})
+def accent(cat, light, dark):
+    """The companion's tint (`Brand.link`), for system UI that doesn't see SwiftUI's `.tint`. The TV has none."""
+    def color(value):
+        r, g, b = (int(value[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        return {"color-space": "srgb", "components": {"red": f"{r:.3f}", "green": f"{g:.3f}", "blue": f"{b:.3f}", "alpha": "1.000"}}
+
+    colors = [{"idiom": "universal", "color": color(light)},
+              {"idiom": "universal", "color": color(dark), "appearances": [{"appearance": "luminosity", "value": "dark"}]}]
+    write_json(os.path.join(cat, "AccentColor.colorset", "Contents.json"), {"colors": colors, "info": INFO})
 
 
 if __name__ == "__main__":

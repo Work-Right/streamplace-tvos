@@ -20,6 +20,7 @@ struct SearchTab: View {
                             row(stream.author, avatar: model.avatars[stream.author.did])
                         }
                     }
+                    .listRowBackground(Brand.surface)
                 } else if let error {
                     Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                 } else if results.isEmpty, !searching {
@@ -28,8 +29,10 @@ struct SearchTab: View {
                     ForEach(results) { actor in
                         row(actor, avatar: profiles[actor.did])
                     }
+                    .listRowBackground(Brand.surface)
                 }
             }
+            .brandBackground()
             .overlay { if searching, results.isEmpty { ProgressView() } }
             .navigationTitle("Search")
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Handle, like alice.bsky.social")

@@ -119,11 +119,11 @@ struct TeleportBanner: View {
     }
 }
 
-/// Diagonal pink/red warning stripes over a hot gradient.
+/// Diagonal warning stripes over a hot pink-to-orange gradient, dark enough for white text.
 private struct HazardStripes: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Brand.accent, Brand.live, Color(red: 1, green: 0.55, blue: 0.1)],
+            LinearGradient(colors: [Color(hex: 0xB8195F), Color(hex: 0xD92D34), Color(hex: 0xCC4E00)],
                            startPoint: .leading, endPoint: .trailing)
             Canvas { ctx, size in
                 let w: CGFloat = 22

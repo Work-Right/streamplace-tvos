@@ -74,7 +74,7 @@ print(sorted(hits)[-1][1] if hits else "")' "$want")"
 
 build_app() { # scheme udid [extra xcodebuild args…]
   local scheme=$1 id=$2; shift 2
-  run xcodebuild -project Streamplace.xcodeproj -scheme "$scheme" -destination "id=$id" \
+  run xcodebuild -project Oxbow.xcodeproj -scheme "$scheme" -destination "id=$id" \
     -derivedDataPath "$DD" "$@" build -quiet
 }
 
@@ -147,28 +147,28 @@ if (( device )); then
     read -r tv tv_name <<<"$(device_for tvOS "${TV_DEVICE:-}")" || true
     [[ -n "${tv:-}" ]] || { echo "no paired Apple TV found${TV_DEVICE:+ matching '$TV_DEVICE'} (Xcode → Devices and Simulators)" >&2; exit 1; }
     echo "Apple TV: $tv_name"
-    (( build )) && build_app StreamplaceTV "$tv" "${sign_args[@]}"
+    (( build )) && build_app OxbowTV "$tv" "${sign_args[@]}"
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
     (( show_pairing )) && args+=(-SPShowPairing YES)
-    device_run "$tv" "$DD/Build/Products/Debug-appletvos/StreamplaceTV.app" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
+    device_run "$tv" "$DD/Build/Products/Debug-appletvos/OxbowTV.app" "$TV_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   if [[ $which != tv ]]; then
     read -r phone phone_name <<<"$(device_for iOS "${PHONE_DEVICE:-}")" || true
     [[ -n "${phone:-}" ]] || { echo "no paired iPhone/iPad found${PHONE_DEVICE:+ matching '$PHONE_DEVICE'}" >&2; exit 1; }
     echo "iPhone/iPad: $phone_name"
-    (( build )) && build_app StreamplaceCompanion "$phone" "${sign_args[@]}"
+    (( build )) && build_app OxbowRemote "$phone" "${sign_args[@]}"
     args=(${node_args[@]+"${node_args[@]}"})
     [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
-    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/StreamplaceCompanion.app" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
+    device_run "$phone" "$DD/Build/Products/Debug-iphoneos/OxbowRemote.app" "$COMPANION_BUNDLE_ID" ${args[@]+"${args[@]}"}
   fi
   exit 0
 fi
 
 if [[ $which != phone ]]; then
   tv=$(udid_for "$TV_SIM")
-  (( build )) && build_app StreamplaceTV "$tv"
-  run xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/StreamplaceTV.app"
+  (( build )) && build_app OxbowTV "$tv"
+  run xcrun simctl install "$tv" "$DD/Build/Products/Debug-appletvsimulator/OxbowTV.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$play" ]] && args+=(-SPAutoplay "$play")
   (( show_pairing )) && args+=(-SPShowPairing YES)
@@ -178,8 +178,8 @@ fi
 
 if [[ $which != tv ]]; then
   phone=$(udid_for "$PHONE_SIM")
-  (( build )) && build_app StreamplaceCompanion "$phone"
-  run xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/StreamplaceCompanion.app"
+  (( build )) && build_app OxbowRemote "$phone"
+  run xcrun simctl install "$phone" "$DD/Build/Products/Debug-iphonesimulator/OxbowRemote.app"
   args=(${node_args[@]+"${node_args[@]}"})
   [[ -n "$pair" ]] && args+=(-SPPairCode "$pair")
   (( dry )) || xcrun simctl terminate "$phone" "$COMPANION_BUNDLE_ID" 2>/dev/null || true

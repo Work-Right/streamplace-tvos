@@ -81,6 +81,7 @@ struct StreamScreen: View {
                 }
             }
         }
+        .brandBackground()
         .navigationTitle(room?.state.streamer?.name ?? "@\(current.handle)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(vSize == .compact && !chatOnly ? .hidden : .automatic, for: .navigationBar)
@@ -350,7 +351,7 @@ struct StreamDetails: View {
                 HStack(spacing: 6) {
                     Text(author?.name ?? "@\(streamer.handle)")
                     if let activity = record?.activityText {
-                        Text("· \(activity)").foregroundStyle(Brand.accent)
+                        Text("· \(activity)").foregroundStyle(Brand.link)
                     }
                 }
                 .font(.caption)
@@ -420,7 +421,7 @@ private struct OnTVBar: View {
     var body: some View {
         Button(action: expand) {
             HStack(spacing: 8) {
-                Image(systemName: "appletv.fill").foregroundStyle(Brand.accent)
+                Image(systemName: "appletv.fill").foregroundStyle(Brand.link)
                 Text("Playing on \(tvName)").fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 if isEnded {
@@ -433,7 +434,7 @@ private struct OnTVBar: View {
             .font(.subheadline)
             .padding(.horizontal)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Brand.accent.opacity(0.18))
+            .background(Brand.link.opacity(0.18))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -487,12 +488,12 @@ struct FollowButton: View {
                 EmptyView()
             } else if !model.isSignedIn {
                 Button("Follow") { showSignIn = true }
-                    .buttonStyle(.borderedProminent)
+                    .brandProminentButton()
             } else if let following = model.isFollowing(did) {
                 if following {
                     Button("Following", action: toggle).buttonStyle(.bordered)
                 } else {
-                    Button("Follow", action: toggle).buttonStyle(.borderedProminent)
+                    Button("Follow", action: toggle).brandProminentButton()
                 }
             }
         }

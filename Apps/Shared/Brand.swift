@@ -1,39 +1,121 @@
 import SwiftUI
 import StreamplaceKit
 
+/// The Oxbow palette (ST-59). Pink is for main buttons, the live badge and the
+/// focused multiview tile; blue is for links, labels and state ("connected",
+/// "you're hearing this one"); plum is everything behind them.
 enum Brand {
-    /// Streamplace pink, from the node's own pages.
-    static let accent = Color(red: 189 / 255, green: 110 / 255, blue: 134 / 255)
-    static let live = Color(red: 0.92, green: 0.23, blue: 0.29)
-    static let background = Color(red: 0.05, green: 0.05, blue: 0.06)
-    static let surface = Color.white.opacity(0.08)
+    static let accent = Color(hex: 0xFF5FA2)
+    /// Text and symbols on `accent` or `sky`. White is too faint on either.
+    static let onAccent = Color(hex: 0x160C22)
+    /// Pink for text and symbols, darkened in light mode so it stays readable.
+    static let accentText = Color(light: 0xB8195F, dark: 0xFF5FA2)
+    /// The river's blue, as a fill. For text and symbols use `link`.
+    static let sky = Color(hex: 0x4FC3FF)
+    static let link = Color(light: 0x00629B, dark: 0x4FC3FF)
+    static let live = accent
+
+    static let background = Color(light: 0xFBF0F6, dark: 0x12061A)
+    /// The lighter plum that glows from the top corner of the TV's browse screen.
+    static let glow = Color(hex: 0x3A1140)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x22102B)
+    /// Solid plum that white text can sit on in either mode.
+    static let plum = Color(hex: 0x3B1D45)
 }
 
-/// The Streamplace mark (from `streamplace-logo.svg`, MIT): a rounded square
-/// with two slanted bars cut out, drawn in an 18×18 coordinate space.
-struct StreamplaceLogo: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width, rect.height) / 18
-        let o = CGPoint(x: rect.midX - 9 * s, y: rect.midY - 9 * s)
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: o.x + x * s, y: o.y + y * s) }
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
 
-        var path = Path()
-        path.addRoundedRect(in: CGRect(origin: o, size: CGSize(width: 18 * s, height: 18 * s)),
-                            cornerSize: CGSize(width: 3.5 * s, height: 3.5 * s))
-        path.move(to: p(7.2, 2.4)); path.addLine(to: p(7.2, 8.8)); path.addLine(to: p(18, 6.1)); path.addLine(to: p(18, 5.1)); path.closeSubpath()
-        path.move(to: p(10.8, 15.6)); path.addLine(to: p(10.8, 9.2)); path.addLine(to: p(0, 11.9)); path.addLine(to: p(0, 12.9)); path.closeSubpath()
-        return path
+    /// The TV app is always dark; the companion follows its Appearance setting.
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .light ? light : dark)) })
     }
 }
 
-struct LogoMark: View {
+extension View {
+    /// The main action on a screen: a pink button with dark text.
+    func brandProminentButton() -> some View { modifier(BrandProminentButton()) }
+
+    /// Plum (or pale pink) behind a whole screen, including lists and forms.
+    func brandBackground() -> some View { modifier(BrandBackground()) }
+}
+
+private struct BrandProminentButton: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderedProminent)
+            .tint(Brand.accent)
+            .foregroundStyle(isEnabled ? AnyShapeStyle(Brand.onAccent) : AnyShapeStyle(.secondary))
+    }
+}
+
+private struct BrandBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            #if os(iOS)
+            .scrollContentBackground(.hidden)
+            #endif
+            .background(Brand.background.ignoresSafeArea())
+    }
+}
+
+/// The Oxbow mark: a river running past the lake it left behind, with a play
+/// triangle in the lake. `scripts/make-icons.py` draws the same geometry for the
+/// app icons, so change both together.
+struct OxbowMark: View {
     var size: CGFloat = 40
+    /// Draws the whole mark in one colour, for placeholders.
+    var tint: Color?
+
     var body: some View {
-        StreamplaceLogo()
-            .fill(style: FillStyle(eoFill: true))
-            .foregroundStyle(Brand.accent)
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        ZStack {
+            OxbowRiver().fill(tint ?? Brand.sky)
+            OxbowLake().fill(tint ?? Brand.accent)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The mark's river, in a 100×100 box.
+struct OxbowRiver: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 5, y: 89))
+        p.addCurve(to: CGPoint(x: 50, y: 88), control1: CGPoint(x: 20, y: 78), control2: CGPoint(x: 32, y: 97))
+        p.addCurve(to: CGPoint(x: 95, y: 87), control1: CGPoint(x: 68, y: 79), control2: CGPoint(x: 80, y: 98))
+        return p.strokedPath(StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)).fitted(to: rect)
+    }
+}
+
+/// The mark's horseshoe lake and play triangle, in the same 100×100 box.
+struct OxbowLake: Shape {
+    func path(in rect: CGRect) -> Path {
+        var lake = Path()
+        lake.addArc(center: CGPoint(x: 50, y: 40), radius: 31, startAngle: .degrees(127), endAngle: .degrees(413), clockwise: false)
+        var p = lake.strokedPath(StrokeStyle(lineWidth: 14, lineCap: .round))
+
+        var play = Path()
+        play.move(to: CGPoint(x: 42.6, y: 27.4))
+        play.addLine(to: CGPoint(x: 61.5, y: 40))
+        play.addLine(to: CGPoint(x: 42.6, y: 52.6))
+        play.closeSubpath()
+        // The outline rounds the corners. Merged, not added: overlapping subpaths
+        // that run in opposite directions would cancel out and leave holes.
+        p.addPath(play.union(play.strokedPath(StrokeStyle(lineWidth: 6.3, lineJoin: .round))))
+        return p.fitted(to: rect)
+    }
+}
+
+private extension Path {
+    /// Scales the mark's 100×100 box to fit `rect`, centred.
+    func fitted(to rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height) / 100
+        return applying(CGAffineTransform(translationX: rect.midX - 50 * s, y: rect.midY - 50 * s).scaledBy(x: s, y: s))
     }
 }
 
@@ -41,7 +123,7 @@ struct LiveBadge: View {
     var viewers: Int?
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(.white).frame(width: 8, height: 8)
+            Circle().frame(width: 8, height: 8)
             Text("LIVE").fontWeight(.heavy)
             if let viewers {
                 Text("·")
@@ -50,7 +132,7 @@ struct LiveBadge: View {
             }
         }
         .font(.caption.monospacedDigit())
-        .foregroundStyle(.white)
+        .foregroundStyle(Brand.onAccent)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Brand.live, in: Capsule())
@@ -78,7 +160,7 @@ struct AvatarView: View {
 
     private var placeholder: some View {
         ZStack {
-            Circle().fill(Brand.accent.opacity(0.35))
+            Circle().fill(Brand.plum)
             Text(name.first.map { String($0).uppercased() } ?? "?")
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.white)
@@ -120,14 +202,14 @@ extension ChatMessage {
             for feature in facet.features {
                 switch feature {
                 case .link:
-                    out[range].foregroundColor = Brand.accent
+                    out[range].foregroundColor = Brand.link
                     // Links are tappable on iPhone/iPad only (tvOS has no browser),
                     // and only for http(s) URLs whose host matches the visible text.
                     if Self.linksAreTappable, let url = feature.safeLinkURL(visibleText: visible) {
                         out[range].link = url
                     }
                 case .mention, .tag:
-                    out[range].foregroundColor = Brand.accent
+                    out[range].foregroundColor = Brand.link
                     out[range].inlinePresentationIntent = .stronglyEmphasized
                 case .unknown:
                     break

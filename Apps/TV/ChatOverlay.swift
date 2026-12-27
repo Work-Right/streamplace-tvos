@@ -46,7 +46,7 @@ struct ChatOverlay: View {
 
     private func pinnedView(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "pin.fill").foregroundStyle(Brand.accent)
+            Image(systemName: "pin.fill").foregroundStyle(Brand.link)
             ChatMessageRow(message: message, avatarSize: 28, showReplyContext: false)
                 .lineLimit(2)
         }
@@ -91,7 +91,7 @@ struct ChatOverlay: View {
     private var footer: some View {
         HStack(spacing: 10) {
             Image(systemName: pairedDevices > 0 ? "iphone.gen3.radiowaves.left.and.right" : "iphone.gen3")
-            Text(pairedDevices > 0 ? "Chat from Streamplace Remote" : "Pair your iPhone or iPad to chat")
+            Text(pairedDevices > 0 ? "Chat from Oxbow Remote" : "Pair your iPhone or iPad to chat")
         }
         .font(.caption2)
         .foregroundStyle(.secondary)

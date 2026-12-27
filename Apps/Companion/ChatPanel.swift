@@ -114,7 +114,7 @@ struct ChatPanel: View {
                     }
                     if let pinned = room.state.pinned, !model.blockedLocally.contains(pinned.author.did) {
                         HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "pin.fill").foregroundStyle(Brand.accent)
+                            Image(systemName: "pin.fill").foregroundStyle(Brand.link)
                             ChatMessageRow(message: pinned, avatarSize: 22, showReplyContext: false)
                         }
                         .font(.footnote)
@@ -206,7 +206,7 @@ struct ChatPanel: View {
                               systemImage: "arrow.down")
                             .font(.caption).padding(.horizontal, 12).padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .brandProminentButton()
                     .padding(.bottom, 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -279,7 +279,7 @@ struct ChatPanel: View {
             }
             if let replyTo = draft.replyTo {
                 HStack {
-                    Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(Brand.accent)
+                    Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(Brand.link)
                     Text("Replying to \(replyTo.author.name)").font(.caption).lineLimit(1)
                     Spacer()
                     Button { draft.replyTo = nil } label: { Image(systemName: "xmark.circle.fill") }
@@ -325,7 +325,7 @@ struct ChatPanel: View {
                 Button { showSignIn = true } label: {
                     Label("Sign in to chat", systemImage: "person.crop.circle.badge.plus").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .brandProminentButton()
                 .controlSize(.large)
             }
         }
@@ -371,6 +371,7 @@ struct ReportSheet: View {
                 Section {
                     ChatMessageRow(message: message, avatarSize: 22, showReplyContext: false).font(.footnote)
                 }
+                .listRowBackground(Brand.surface)
                 Section("Reason") {
                     Picker("Reason", selection: $reason) {
                         ForEach(ReportReason.allCases) { Text($0.label).tag($0) }
@@ -378,13 +379,16 @@ struct ReportSheet: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+                .listRowBackground(Brand.surface)
                 Section("Details (optional)") {
                     TextField("Anything moderators should know", text: $details, axis: .vertical).lineLimit(2...5)
                 }
+                .listRowBackground(Brand.surface)
                 if let error {
-                    Section { Text(error).foregroundStyle(.red) }
+                    Section { Text(error).foregroundStyle(.red) }.listRowBackground(Brand.surface)
                 }
             }
+            .brandBackground()
             .navigationTitle("Report Message")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- Renamed the apps to Oxbow ("Oxbow for Streamplace" on Apple TV, "Oxbow Remote" on iPhone/iPad): home-screen names, on-screen text, Xcode targets, the `oxbow-tv://` link scheme, and default bundle IDs `com.workright.oxbow.*` (ST-58)
+- New Oxbow logo, app icons (with dark and tinted versions on iPhone/iPad) and Top Shelf art, and a pink, sky-blue and plum palette in both apps (ST-59)
+
 ### Security
 - Companion logs: never interpolate state (welcome carries token) (#16)
 - Companion: evict oldest pending instead of rejecting newest (#10)
