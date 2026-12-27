@@ -114,7 +114,7 @@ final class MultiviewRemoteTests: XCTestCase {
         menu(.remove)
         wait("one stream uses the normal player") { !self.tile(1).exists && !self.tile(3).exists }
         remote.press(.menu)
-        XCTAssertTrue(app.staticTexts["Streamplace"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Oxbow"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["1 stream in multiview"].exists)
     }
 

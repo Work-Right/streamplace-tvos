@@ -12,7 +12,7 @@ struct PairingView: View {
         HStack(alignment: .center, spacing: 120) {
             VStack(alignment: .leading, spacing: 36) {
                 Label("Pair iPhone or iPad", systemImage: "iphone.gen3").font(.title2).fontWeight(.bold)
-                step(1, "Install **Streamplace Remote** on your iPhone or iPad.")
+                step(1, "Install **Oxbow Remote** on your iPhone or iPad.")
                 step(2, "Open it on the same Wi‑Fi network as this Apple TV, then choose **\(server.tvName)**.")
                 step(3, "Enter the code shown here.")
                 if !server.connectedDevices.isEmpty {
