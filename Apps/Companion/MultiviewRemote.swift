@@ -51,6 +51,7 @@ struct MultiviewRemoteScreen: View {
             Color.clear.ignoresSafeArea(.keyboard)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { pageSize = $0 }
         }
+        .brandBackground()
         .navigationTitle(model.companion.connectedTVName ?? "Multiview")
         .navigationBarTitleDisplayMode(.inline)
         // iPhone: chat gets the full height; Back returns to the tabs.
@@ -138,7 +139,7 @@ struct MultiviewRemoteScreen: View {
     private func bar(_ snapshot: MultiviewSnapshot) -> some View {
         Button { setCollapsed(false) } label: {
             HStack(spacing: 8) {
-                Image(systemName: "rectangle.grid.2x2.fill").foregroundStyle(Brand.accent)
+                Image(systemName: "rectangle.grid.2x2.fill").foregroundStyle(Brand.link)
                 if connected {
                     Text("\(snapshot.tiles.count) streams on TV").fontWeight(.semibold)
                     if let id = snapshot.audible, let tile = snapshot.tiles.first(where: { $0.id == id }) {
@@ -154,7 +155,7 @@ struct MultiviewRemoteScreen: View {
             .lineLimit(1)
             .padding(.horizontal)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Brand.accent.opacity(0.18))
+            .background(Brand.link.opacity(0.18))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -249,9 +250,9 @@ private struct TVMap: View {
                     Text(model.name(of: tile)).lineLimit(1)
                 }
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(audible ? Brand.onAccent : .white)
                 .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(audible ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.black.opacity(0.6)), in: Capsule())
+                .background(audible ? AnyShapeStyle(Brand.sky) : AnyShapeStyle(.black.opacity(0.6)), in: Capsule())
                 .padding(4)
             }
             .overlay(alignment: .topTrailing) {
@@ -263,7 +264,7 @@ private struct TVMap: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Brand.accent, lineWidth: audible ? 2 : 0) }
+            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Brand.sky, lineWidth: audible ? 2 : 0) }
             .contentShape(Rectangle())
     }
 
@@ -314,7 +315,7 @@ private struct ChatSwitcher: View {
                 if unread > 0 {
                     Text(unread > 99 ? "99+" : "\(unread)")
                         .font(.caption2.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Brand.onAccent)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Brand.live, in: Capsule())
                 }
@@ -322,7 +323,7 @@ private struct ChatSwitcher: View {
             .font(.subheadline.weight(selected ? .semibold : .regular))
             .padding(.leading, 6).padding(.trailing, 12)
             .frame(minHeight: 36)
-            .background(selected ? AnyShapeStyle(Brand.accent.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
+            .background(selected ? AnyShapeStyle(Brand.link.opacity(0.25)) : AnyShapeStyle(.quaternary), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -357,7 +358,9 @@ private struct AddToTVSheet: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .listRowBackground(Brand.surface)
             }
+            .brandBackground()
             .overlay {
                 if streams.isEmpty {
                     ContentUnavailableView("Nobody else is live right now", systemImage: "video.slash")

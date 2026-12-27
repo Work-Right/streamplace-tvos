@@ -47,7 +47,7 @@ struct MultiviewTile: View {
         .overlay {
             if !isFullScreen {
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(.white, lineWidth: 6)
+                    .strokeBorder(Brand.accent, lineWidth: 6)
                     .opacity(isFocused ? (showsDetails ? 1 : 0.35) : 0)
             }
         }
@@ -63,13 +63,14 @@ struct MultiviewTile: View {
         if isAudible || showsDetails {
             HStack(spacing: 10) {
                 Image(systemName: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    .foregroundStyle(isAudible ? .white : .secondary)
+                    .foregroundStyle(isAudible ? .primary : .secondary)
                 if showsDetails { Text(session.displayName).lineLimit(1) }
             }
+            .foregroundStyle(isAudible ? Brand.onAccent : .white)
             .font(.system(size: 22, weight: .semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(isAudible ? AnyShapeStyle(Brand.accent) : AnyShapeStyle(.black.opacity(0.6)), in: Capsule())
+            .background(isAudible ? AnyShapeStyle(Brand.sky) : AnyShapeStyle(.black.opacity(0.6)), in: Capsule())
             .padding(isFullScreen ? 60 : 14)
             .transition(.opacity)
         }

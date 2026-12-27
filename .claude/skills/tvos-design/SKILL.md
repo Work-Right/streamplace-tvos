@@ -143,7 +143,8 @@ Never go below 23 pt; the default is 29 pt. **[HIG]** Use text styles, not
 - **The app supports tvOS 18**, so put glass APIs behind an availability check
   and make sure the older look is good too.
 - **Brand colours come from `Brand`.** The accent marks what matters; it isn't
-  the focus indicator. **[Repo]**
+  the focus indicator, except on multiview tiles, whose border is
+  `Brand.accent` (ST-59). **[Repo]**
 
 ## Motion
 

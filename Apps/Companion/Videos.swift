@@ -208,6 +208,7 @@ struct VideoScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .brandBackground()
         .navigationTitle(video.title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
@@ -250,7 +251,7 @@ struct VideoScreen: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .tint(myLike == nil ? nil : Brand.live)
+        .tint(myLike == nil ? nil : Brand.accentText)
         .disabled(liking)
         .accessibilityLabel(myLike == nil ? "Like" : "Unlike")
     }

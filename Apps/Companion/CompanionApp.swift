@@ -18,7 +18,7 @@ struct CompanionApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .tint(Brand.accent)
+                .tint(Brand.link)
                 .preferredColorScheme(appearance.colorScheme)
         }
         .onChange(of: scenePhase) { _, phase in

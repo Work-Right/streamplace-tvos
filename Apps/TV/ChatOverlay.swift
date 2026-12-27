@@ -46,7 +46,7 @@ struct ChatOverlay: View {
 
     private func pinnedView(_ message: ChatMessage) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "pin.fill").foregroundStyle(Brand.accent)
+            Image(systemName: "pin.fill").foregroundStyle(Brand.link)
             ChatMessageRow(message: message, avatarSize: 28, showReplyContext: false)
                 .lineLimit(2)
         }

@@ -15,7 +15,9 @@ struct TVTab: View {
                 } footer: {
                     Text("Pick a stream on the Live tab and choose Play on TV to send it to your TV.")
                 }
+                .listRowBackground(Brand.surface)
             }
+            .brandBackground()
             .navigationTitle("Apple TV")
             .navigationDestination(for: TVFollow.self) { _ in TVFollowScreen() }
             .streamplaceDestinations()
@@ -74,7 +76,7 @@ struct TVSection: View {
                     HStack {
                         Label(tv.name, systemImage: "appletv")
                         Spacer()
-                        Text(client.isPaired(tv) ? "Connect" : "Pair").foregroundStyle(Brand.accent)
+                        Text(client.isPaired(tv) ? "Connect" : "Pair").foregroundStyle(Brand.link)
                     }
                 }
             }
@@ -99,7 +101,7 @@ struct TVSection: View {
                             if code.count == CompanionProtocol.pairingCodeLength { client.submit(code: code) }
                         }
                     Button("Pair") { client.submit(code: code) }
-                        .buttonStyle(.borderedProminent)
+                        .brandProminentButton()
                         .disabled(code.count != CompanionProtocol.pairingCodeLength)
                 }
                 Button("Cancel", role: .cancel) { model.disconnectTV() }.font(.caption)

@@ -62,6 +62,7 @@ struct PairingView: View {
         HStack(alignment: .firstTextBaseline, spacing: 20) {
             Text("\(n)")
                 .font(.headline)
+                .foregroundStyle(Brand.onAccent)
                 .frame(width: 52, height: 52)
                 .background(Brand.accent, in: Circle())
             Text(text).font(.body)

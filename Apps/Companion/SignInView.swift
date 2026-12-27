@@ -28,8 +28,9 @@ struct SignInView: View {
                 } footer: {
                     Text("Use your Bluesky or other atproto account. You'll confirm on your account's sign-in page, then come back here. Signing in through \(model.signInNodeURL.host() ?? "Streamplace").")
                 }
+                .listRowBackground(Brand.surface)
                 if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }.listRowBackground(Brand.surface)
                 }
                 Section {
                     Button(action: signIn) {
@@ -41,7 +42,9 @@ struct SignInView: View {
                     }
                     .disabled(working || handle.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                .listRowBackground(Brand.surface)
             }
+            .brandBackground()
             .navigationTitle("Sign In")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -111,9 +114,10 @@ struct AccountTab: View {
                         }
                     }
                 }
+                .listRowBackground(Brand.surface)
 
                 if let me = model.me {
-                    ChatColorSection(handle: me.handle)
+                    ChatColorSection(handle: me.handle).listRowBackground(Brand.surface)
                 }
 
                 Section("Appearance") {
@@ -123,6 +127,7 @@ struct AccountTab: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
+                .listRowBackground(Brand.surface)
 
                 Section {
                     Toggle("Low-Latency Playback", isOn: $lowLatency)
@@ -131,6 +136,7 @@ struct AccountTab: View {
                 } footer: {
                     Text("Low latency uses WebRTC, about a second behind live. Turn it off for HLS, which supports Picture in Picture. Some streams always use HLS.")
                 }
+                .listRowBackground(Brand.surface)
 
                 Section {
                     ForEach(NodeSettings.presets, id: \.url) { preset in
@@ -164,7 +170,9 @@ struct AccountTab: View {
                 } footer: {
                     Text("While you're connected to an Apple TV, browsing uses the TV's server. Sign-in always uses the server chosen here.")
                 }
+                .listRowBackground(Brand.surface)
             }
+            .brandBackground()
             .navigationTitle("Account")
             .sheet(isPresented: $showSignIn) { SignInView().environment(model) }
         }

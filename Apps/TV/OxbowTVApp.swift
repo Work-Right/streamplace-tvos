@@ -16,7 +16,7 @@ struct OxbowTVApp: App {
             root
                 .environment(model)
                 .preferredColorScheme(.dark)
-                .tint(Brand.accent)
+                .tint(Brand.link)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
