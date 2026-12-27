@@ -123,7 +123,7 @@ struct TeleportBanner: View {
 private struct HazardStripes: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0xB8195F), Color(hex: 0xD92D34), Color(hex: 0xFF8C1A)],
+            LinearGradient(colors: [Color(hex: 0xB8195F), Color(hex: 0xD92D34), Color(hex: 0xCC4E00)],
                            startPoint: .leading, endPoint: .trailing)
             Canvas { ctx, size in
                 let w: CGFloat = 22
